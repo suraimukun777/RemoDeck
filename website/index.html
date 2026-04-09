@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RemoDeck — スマホがPCのリモコンに</title>
+  <meta name="description" content="RemoDeck turns your smartphone into a wireless PC remote — trackpad, keyboard, scroll, clipboard sync and more.">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Favicon -->
+  <link rel="icon" href="images/icon.png" type="image/png">
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- ════════════════════════════════════════════════════════════
+       HEADER
+       ════════════════════════════════════════════════════════════ -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="#" class="logo">
+        <img src="images/icon.png" alt="RemoDeck" class="logo-icon" width="32" height="32">
+        RemoDeck
+      </a>
+      <button id="lang-toggle" class="lang-toggle" aria-label="Toggle language">EN</button>
+    </div>
+  </header>
+
+  <!-- ════════════════════════════════════════════════════════════
+       HERO
+       ════════════════════════════════════════════════════════════ -->
+  <section class="hero" id="hero">
+    <div class="hero-icon-wrap reveal">
+      <div class="hero-glow"></div>
+      <div class="hero-orbit"></div>
+      <img src="images/icon.png" alt="RemoDeck App Icon" class="hero-icon" width="256" height="256">
+    </div>
+
+    <div class="hero-badge reveal reveal-delay-1">
+      <span class="dot"></span>
+      <span data-ja="Wi-Fi接続で簡単操作" data-en="Simple Wi-Fi connection">Wi-Fi接続で簡単操作</span>
+    </div>
+
+    <h1 class="reveal reveal-delay-2"
+        data-ja="スマホがPCのリモコンに"
+        data-en="Your Phone, Your PC's Remote">スマホがPCのリモコンに</h1>
+
+    <p class="hero-subtitle reveal reveal-delay-3"
+       data-ja="トラックパッド、キーボード、スクロール、クリップボード同期。RemoDeckひとつで、スマホからPCを自在に操作。"
+       data-en="Trackpad, keyboard, scroll, clipboard sync. One app to seamlessly control your PC from your phone.">トラックパッド、キーボード、スクロール、クリップボード同期。RemoDeckひとつで、スマホからPCを自在に操作。</p>
+
+    <a href="#download" class="hero-cta reveal reveal-delay-4">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      <span data-ja="ダウンロード" data-en="Download">ダウンロード</span>
+    </a>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       FEATURES
+       ════════════════════════════════════════════════════════════ -->
+  <section class="features" id="features">
+    <div class="container">
+      <div class="section-header reveal">
+        <p class="section-label" data-ja="機能" data-en="Features">機能</p>
+        <h2 class="section-title"
+            data-ja="PCを、手のひらから操作する"
+            data-en="Control your PC, from your palm">PCを、手のひらから操作する</h2>
+        <p class="section-desc"
+           data-ja="RemoDeckは、日常のPC操作に必要な機能をスマートフォンに凝縮しました。"
+           data-en="RemoDeck packs every essential PC control feature into your smartphone.">RemoDeckは、日常のPC操作に必要な機能をスマートフォンに凝縮しました。</p>
+      </div>
+
+      <div class="features-grid">
+        <!-- Trackpad -->
+        <div class="feature-card reveal">
+          <div class="feature-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="20" height="18" rx="3"/>
+              <path d="M12 14l-3-3h6l-3 3z" fill="currentColor" stroke="none"/>
+              <line x1="12" y1="14" x2="12" y2="18"/>
+            </svg>
+          </div>
+          <h3 data-ja="トラックパッド" data-en="Trackpad">トラックパッド</h3>
+          <p data-ja="スマホの画面をなぞるだけで、PCのカーソルを直感的に操作。スムーズな追従で、まるでノートPCのトラックパッドのように。"
+             data-en="Swipe your phone's screen to intuitively control your PC cursor. Smooth, responsive tracking that feels like a native trackpad.">スマホの画面をなぞるだけで、PCのカーソルを直感的に操作。スムーズな追従で、まるでノートPCのトラックパッドのように。</p>
+        </div>
+
+        <!-- Keyboard -->
+        <div class="feature-card reveal reveal-delay-1">
+          <div class="feature-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="4" width="20" height="16" rx="2"/>
+              <line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/>
+              <line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/>
+              <line x1="6" y1="12" x2="6" y2="12"/><line x1="10" y1="12" x2="10" y2="12"/>
+              <line x1="14" y1="12" x2="14" y2="12"/><line x1="18" y1="12" x2="18" y2="12"/>
+              <line x1="8" y1="16" x2="16" y2="16"/>
+            </svg>
+          </div>
+          <h3 data-ja="キーボード" data-en="Keyboard">キーボード</h3>
+          <p data-ja="テキスト入力から特殊キー、Cmd+Cなどのショートカットまで。PCのフルキーボード機能をスマホから利用。"
+             data-en="From text input to special keys and shortcuts like Cmd+C. Full PC keyboard functionality from your phone.">テキスト入力から特殊キー、Cmd+Cなどのショートカットまで。PCのフルキーボード機能をスマホから利用。</p>
+        </div>
+
+        <!-- Scroll -->
+        <div class="feature-card reveal reveal-delay-2">
+          <div class="feature-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="6" y="2" width="12" height="20" rx="3"/>
+              <line x1="12" y1="6" x2="12" y2="10"/>
+              <polyline points="9 8 12 6 15 8"/>
+              <line x1="12" y1="14" x2="12" y2="18"/>
+              <polyline points="9 16 12 18 15 16"/>
+            </svg>
+          </div>
+          <h3 data-ja="スクロール" data-en="Scroll">スクロール</h3>
+          <p data-ja="2本指でナチュラルスクロール。Webブラウジングやドキュメント閲覧がソファからでも快適に。"
+             data-en="Two-finger natural scrolling. Browse the web and read documents comfortably from your couch.">2本指でナチュラルスクロール。Webブラウジングやドキュメント閲覧がソファからでも快適に。</p>
+        </div>
+
+        <!-- Hold & Drag -->
+        <div class="feature-card reveal reveal-delay-3">
+          <div class="feature-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 4h6v6"/><path d="M20 4L10 14"/>
+              <path d="M10 20H4v-6"/><path d="M4 20l10-10"/>
+            </svg>
+          </div>
+          <h3 data-ja="ホールド＆ドラッグ" data-en="Hold & Drag">ホールド＆ドラッグ</h3>
+          <p data-ja="長押しでドラッグモードに切り替え。ウィンドウの移動やリサイズも思いのまま。"
+             data-en="Long-press to enter drag mode. Move and resize windows effortlessly from your phone.">長押しでドラッグモードに切り替え。ウィンドウの移動やリサイズも思いのまま。</p>
+        </div>
+
+        <!-- Space Switch -->
+        <div class="feature-card reveal reveal-delay-4">
+          <div class="feature-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="8" height="8" rx="2"/>
+              <rect x="14" y="3" width="8" height="8" rx="2"/>
+              <rect x="2" y="13" width="8" height="8" rx="2"/>
+              <rect x="14" y="13" width="8" height="8" rx="2"/>
+            </svg>
+          </div>
+          <h3 data-ja="スペース切替" data-en="Space Switch">スペース切替</h3>
+          <p data-ja="macOSのデスクトップスペースをスワイプで素早く切り替え。マルチタスクをもっとスマートに。"
+             data-en="Swipe to quickly switch macOS desktop spaces. Smarter multitasking at your fingertips.">macOSのデスクトップスペースをスワイプで素早く切り替え。マルチタスクをもっとスマートに。</p>
+        </div>
+
+        <!-- Clipboard -->
+        <div class="feature-card reveal reveal-delay-5">
+          <div class="feature-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+              <rect x="8" y="2" width="8" height="4" rx="1"/>
+              <path d="M9 14l2 2 4-4"/>
+            </svg>
+          </div>
+          <h3 data-ja="クリップボード同期" data-en="Clipboard Sync">クリップボード同期</h3>
+          <p data-ja="スマホとPC間でクリップボードを双方向同期。コピーした内容をシームレスに共有。"
+             data-en="Two-way clipboard sync between phone and PC. Share copied content seamlessly across devices.">スマホとPC間でクリップボードを双方向同期。コピーした内容をシームレスに共有。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       SCREENSHOTS
+       ════════════════════════════════════════════════════════════ -->
+  <section class="screenshots" id="screenshots">
+    <div class="container">
+      <div class="section-header reveal">
+        <p class="section-label" data-ja="スクリーンショット" data-en="Screenshots">スクリーンショット</p>
+        <h2 class="section-title"
+            data-ja="アプリの中を覗いてみよう"
+            data-en="Take a look inside">アプリの中を覗いてみよう</h2>
+      </div>
+    </div>
+
+    <div class="screenshots-track-wrap">
+      <div class="screenshots-track">
+        <div class="screenshot-item reveal">
+          <div class="phone-frame">
+            <img src="images/screenshots/remodeck-ss-01-connect.png" alt="Connect Screen" loading="lazy" width="260" height="563">
+          </div>
+          <p class="screenshot-label" data-ja="接続画面" data-en="Connect">接続画面</p>
+        </div>
+        <div class="screenshot-item reveal reveal-delay-1">
+          <div class="phone-frame">
+            <img src="images/screenshots/remodeck-ss-02-trackpad.png" alt="Trackpad Screen" loading="lazy" width="260" height="563">
+          </div>
+          <p class="screenshot-label" data-ja="トラックパッド" data-en="Trackpad">トラックパッド</p>
+        </div>
+        <div class="screenshot-item reveal reveal-delay-2">
+          <div class="phone-frame">
+            <img src="images/screenshots/remodeck-ss-03-keyboard.png" alt="Keyboard Screen" loading="lazy" width="260" height="563">
+          </div>
+          <p class="screenshot-label" data-ja="キーボード" data-en="Keyboard">キーボード</p>
+        </div>
+        <div class="screenshot-item reveal reveal-delay-3">
+          <div class="phone-frame">
+            <img src="images/screenshots/remodeck-ss-04-media.png" alt="Media Control Screen" loading="lazy" width="260" height="563">
+          </div>
+          <p class="screenshot-label" data-ja="メディア操作" data-en="Media Control">メディア操作</p>
+        </div>
+        <div class="screenshot-item reveal reveal-delay-4">
+          <div class="phone-frame">
+            <img src="images/screenshots/remodeck-ss-05-clipboard.png" alt="Clipboard Screen" loading="lazy" width="260" height="563">
+          </div>
+          <p class="screenshot-label" data-ja="クリップボード" data-en="Clipboard">クリップボード</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       DOWNLOAD
+       ════════════════════════════════════════════════════════════ -->
+  <section class="download" id="download">
+    <div class="container">
+      <div class="section-header reveal">
+        <p class="section-label" data-ja="ダウンロード" data-en="Download">ダウンロード</p>
+        <h2 class="section-title"
+            data-ja="今すぐ始めよう"
+            data-en="Get started now">今すぐ始めよう</h2>
+        <p class="section-desc"
+           data-ja="スマホアプリとPCサーバーの両方をインストールして、接続するだけ。"
+           data-en="Install both the mobile app and PC server, then connect.">スマホアプリとPCサーバーの両方をインストールして、接続するだけ。</p>
+      </div>
+
+      <div class="download-grid">
+        <!-- Mobile App -->
+        <div class="download-card reveal">
+          <div class="download-card-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="5" y="2" width="14" height="20" rx="3"/>
+              <line x1="12" y1="18" x2="12" y2="18" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <h3 data-ja="モバイルアプリ" data-en="Mobile App">モバイルアプリ</h3>
+          <p data-ja="iPhoneにRemoDeckをインストール" data-en="Install RemoDeck on your iPhone">iPhoneにRemoDeckをインストール</p>
+          <a href="#" class="download-btn download-btn-primary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
+            </svg>
+            App Store
+          </a>
+          <span class="download-coming" data-ja="Google Play &#8212; 近日公開" data-en="Google Play &#8212; Coming Soon">Google Play &#8212; 近日公開</span>
+        </div>
+
+        <!-- PC Server -->
+        <div class="download-card reveal reveal-delay-1">
+          <div class="download-card-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="20" height="14" rx="2"/>
+              <line x1="8" y1="21" x2="16" y2="21"/>
+              <line x1="12" y1="17" x2="12" y2="21"/>
+            </svg>
+          </div>
+          <h3 data-ja="PCサーバー" data-en="PC Server">PCサーバー</h3>
+          <p data-ja="PCにRemoDeck Serverをインストール" data-en="Install RemoDeck Server on your PC">PCにRemoDeck Serverをインストール</p>
+          <a href="https://github.com/suraimukun777/RemoDeck/releases" class="download-btn download-btn-primary" target="_blank" rel="noopener">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span data-ja="macOS版をダウンロード" data-en="Download for macOS">macOS版をダウンロード</span>
+          </a>
+          <span class="download-coming" data-ja="Windows / Linux &#8212; 近日公開" data-en="Windows / Linux &#8212; Coming Soon">Windows / Linux &#8212; 近日公開</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       FAQ
+       ════════════════════════════════════════════════════════════ -->
+  <section class="faq" id="faq">
+    <div class="container">
+      <div class="section-header reveal">
+        <p class="section-label">FAQ</p>
+        <h2 class="section-title"
+            data-ja="よくある質問"
+            data-en="Frequently Asked Questions">よくある質問</h2>
+      </div>
+
+      <div class="faq-list">
+        <!-- Q1 -->
+        <div class="faq-item reveal">
+          <button class="faq-question" aria-expanded="false">
+            <span data-ja="接続方法は？" data-en="How do I connect?">接続方法は？</span>
+            <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+          <div class="faq-answer">
+            <div class="faq-answer-inner"
+                 data-ja="スマホとPCを同じWi-Fiネットワークに接続してください。PC側でRemoDeck Serverを起動すると表示されるQRコードを、スマホアプリでスキャンするだけで接続完了です。手動でIPアドレスを入力して接続することもできます。"
+                 data-en="Connect your phone and PC to the same Wi-Fi network. Launch RemoDeck Server on your PC, then scan the displayed QR code with the mobile app. You can also connect manually by entering the IP address.">スマホとPCを同じWi-Fiネットワークに接続してください。PC側でRemoDeck Serverを起動すると表示されるQRコードを、スマホアプリでスキャンするだけで接続完了です。手動でIPアドレスを入力して接続することもできます。</div>
+          </div>
+        </div>
+
+        <!-- Q2 -->
+        <div class="faq-item reveal reveal-delay-1">
+          <button class="faq-question" aria-expanded="false">
+            <span data-ja="対応OSは？" data-en="What OS is supported?">対応OSは？</span>
+            <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+          <div class="faq-answer">
+            <div class="faq-answer-inner"
+                 data-ja="モバイルアプリはiOS 16以降に対応しています。PCサーバーは現在macOS版のみ提供しています。Windows版とLinux版は開発中で、近日公開予定です。Android版も順次対応予定です。"
+                 data-en="The mobile app supports iOS 16 and later. The PC server currently supports macOS only. Windows and Linux versions are in development and coming soon. Android support is also planned.">モバイルアプリはiOS 16以降に対応しています。PCサーバーは現在macOS版のみ提供しています。Windows版とLinux版は開発中で、近日公開予定です。Android版も順次対応予定です。</div>
+          </div>
+        </div>
+
+        <!-- Q3 -->
+        <div class="faq-item reveal reveal-delay-2">
+          <button class="faq-question" aria-expanded="false">
+            <span data-ja="無料ですか？" data-en="Is it free?">無料ですか？</span>
+            <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+          <div class="faq-answer">
+            <div class="faq-answer-inner"
+                 data-ja="はい、基本機能はすべて無料でお使いいただけます。トラックパッド、キーボード、スクロール、クリックなどのコア機能は無料プランに含まれています。より高度な機能はRemoDeck Proで利用可能です。"
+                 data-en="Yes, all core features are completely free. Trackpad, keyboard, scroll, and click controls are included in the free plan. Advanced features are available with RemoDeck Pro.">はい、基本機能はすべて無料でお使いいただけます。トラックパッド、キーボード、スクロール、クリックなどのコア機能は無料プランに含まれています。より高度な機能はRemoDeck Proで利用可能です。</div>
+          </div>
+        </div>
+
+        <!-- Q4 -->
+        <div class="faq-item reveal reveal-delay-3">
+          <button class="faq-question" aria-expanded="false">
+            <span data-ja="RemoDeck Proとは？" data-en="What is RemoDeck Pro?">RemoDeck Proとは？</span>
+            <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+          <div class="faq-answer">
+            <div class="faq-answer-inner"
+                 data-ja="RemoDeck Proは、メディアコントロール（再生/一時停止/音量調整）、クリップボード双方向同期、デスクトップスペース切替などの高度な機能を解放するプレミアムプランです。無料トライアルでお試しいただけます。"
+                 data-en="RemoDeck Pro unlocks advanced features including media controls (play/pause/volume), two-way clipboard sync, and desktop space switching. Try it free with a trial period.">RemoDeck Proは、メディアコントロール（再生/一時停止/音量調整）、クリップボード双方向同期、デスクトップスペース切替などの高度な機能を解放するプレミアムプランです。無料トライアルでお試しいただけます。</div>
+          </div>
+        </div>
+
+        <!-- Q5 -->
+        <div class="faq-item reveal reveal-delay-4">
+          <button class="faq-question" aria-expanded="false">
+            <span data-ja="データは安全ですか？" data-en="Is my data safe?">データは安全ですか？</span>
+            <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+          <div class="faq-answer">
+            <div class="faq-answer-inner"
+                 data-ja="RemoDeckはローカルWi-Fiネットワーク内でのみ通信します。データが外部サーバーに送信されることは一切ありません。すべての操作はスマホとPCの間で直接、暗号化された接続を通じて行われます。"
+                 data-en="RemoDeck communicates exclusively within your local Wi-Fi network. No data is ever sent to external servers. All operations happen directly between your phone and PC through an encrypted connection.">RemoDeckはローカルWi-Fiネットワーク内でのみ通信します。データが外部サーバーに送信されることは一切ありません。すべての操作はスマホとPCの間で直接、暗号化された接続を通じて行われます。</div>
+          </div>
+        </div>
+
+        <!-- Q6 -->
+        <div class="faq-item reveal reveal-delay-5">
+          <button class="faq-question" aria-expanded="false">
+            <span data-ja="接続できない場合は？" data-en="Connection troubleshooting?">接続できない場合は？</span>
+            <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+          <div class="faq-answer">
+            <div class="faq-answer-inner"
+                 data-ja="まず、スマホとPCが同じWi-Fiネットワークに接続されているか確認してください。次に、PCのファイアウォール設定でRemoDeck Serverの通信が許可されているか確認してください。それでも解決しない場合は、手動接続でIPアドレスを直接入力してお試しください。問題が続く場合はGitHub Issuesからお問い合わせください。"
+                 data-en="First, verify that your phone and PC are on the same Wi-Fi network. Next, check that your PC's firewall allows RemoDeck Server to communicate. If the issue persists, try manual connection by entering the IP address directly. For further help, please report on GitHub Issues.">まず、スマホとPCが同じWi-Fiネットワークに接続されているか確認してください。次に、PCのファイアウォール設定でRemoDeck Serverの通信が許可されているか確認してください。それでも解決しない場合は、手動接続でIPアドレスを直接入力してお試しください。問題が続く場合はGitHub Issuesからお問い合わせください。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       FOOTER
+       ════════════════════════════════════════════════════════════ -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-inner">
+        <ul class="footer-links">
+          <li><a href="https://github.com/suraimukun777/RemoDeck/issues" target="_blank" rel="noopener"
+                 data-ja="フィードバック (GitHub)" data-en="Feedback (GitHub)">フィードバック (GitHub)</a></li>
+          <li><a href="privacy.html"
+                 data-ja="プライバシーポリシー" data-en="Privacy Policy">プライバシーポリシー</a></li>
+        </ul>
+        <p class="footer-copy">&copy; 2026 RemoDeck</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{"type":"server-started","port":52417,"host":"127.0.0.1","url_host":"localhost","url":"http://localhost:52417","screen_dir":"/Users/kugeraihikaru/アプリ/app5/.superpowers/brainstorm/78931-1775545202/content","state_dir":"/Users/kugeraihikaru/アプリ/app5/.superpowers/brainstorm/78931-1775545202/state"}
+{"type":"screen-added","file":"/Users/kugeraihikaru/アプリ/app5/.superpowers/brainstorm/78931-1775545202/content/01-framework.html"}
+{"type":"screen-added","file":"/Users/kugeraihikaru/アプリ/app5/.superpowers/brainstorm/78931-1775545202/content/02-layout.html"}
+{"type":"screen-added","file":"/Users/kugeraihikaru/アプリ/app5/.superpowers/brainstorm/78931-1775545202/content/03-tray.html"}
+{"type":"screen-added","file":"/Users/kugeraihikaru/アプリ/app5/.superpowers/brainstorm/78931-1775545202/content/04-autostart.html"}
+{"type":"screen-added","file":"/Users/kugeraihikaru/アプリ/app5/.superpowers/brainstorm/78931-1775545202/content/waiting.html"}
+{"type":"server-stopped","reason":"idle timeout"}
