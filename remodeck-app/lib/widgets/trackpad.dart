@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:remodeck/services/haptics.dart';
 import 'package:remodeck/models/message.dart';
 import 'package:remodeck/screens/strings_tmp.dart';
 
@@ -121,14 +121,14 @@ class _TrackpadState extends State<Trackpad> {
     if (_threeFingerDx.abs() > _threeFingerDy.abs() &&
         _threeFingerDx.abs() > _swipeThreshold) {
       _threeFingerFired = true;
-      HapticFeedback.mediumImpact();
+      Haptics.medium();
       widget.onMessage(RemoDeckMessage.keyCombo(
         _threeFingerDx > 0 ? ['ctrl', 'right'] : ['ctrl', 'left'],
       ));
     } else if (_threeFingerDy.abs() > _threeFingerDx.abs() &&
         _threeFingerDy.abs() > _swipeThreshold) {
       _threeFingerFired = true;
-      HapticFeedback.mediumImpact();
+      Haptics.medium();
       widget.onMessage(RemoDeckMessage.keyCombo(
         _threeFingerDy < 0 ? ['ctrl', 'up'] : ['ctrl', 'down'],
       ));
@@ -170,7 +170,7 @@ class _TrackpadState extends State<Trackpad> {
         if (_pointerPositions.length == 1 &&
             _pointerMovedDistance < _holdMoveThreshold) {
           _isDragging = true;
-          HapticFeedback.mediumImpact();
+          Haptics.medium();
           widget.onMessage(RemoDeckMessage.mouseDown('left'));
         }
       });
@@ -267,7 +267,7 @@ class _TrackpadState extends State<Trackpad> {
       child: GestureDetector(
         // Tap → left click
         onTap: () {
-          HapticFeedback.lightImpact();
+          Haptics.light();
           _sendClick('left');
         },
         onDoubleTap: _sendDoubleClick,
@@ -327,7 +327,7 @@ class _TrackpadState extends State<Trackpad> {
         child: ElevatedButton(
           key: key,
           onPressed: () {
-            HapticFeedback.mediumImpact();
+            Haptics.medium();
             _sendClick(button);
           },
           style: ElevatedButton.styleFrom(
@@ -352,7 +352,7 @@ class _TrackpadState extends State<Trackpad> {
       child: ElevatedButton(
         key: key,
         onPressed: () {
-          HapticFeedback.mediumImpact();
+          Haptics.medium();
           _sendClick(button);
         },
         style: ElevatedButton.styleFrom(

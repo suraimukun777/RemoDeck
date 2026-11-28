@@ -108,3 +108,28 @@ const kAccessoryKeyLabels = <String, String>{
   'right': '→',
   'backspace': '⌫',
 };
+
+// Settings
+const kConnectedMac = '接続中の Mac';
+const kDisconnectFromMac = 'この Mac から切断';
+const kDisplay = '表示';
+const kThemeSystem = 'iPhone に合わせる';
+const kThemeLight = 'ライト';
+const kThemeDark = 'ダーク';
+const kTrackpadSection = 'トラックパッド';
+const kSensitivity = '感度';
+const kHaptics = '触覚フィードバック';
+const kThisIphoneName = 'この iPhone の名前';
+const kSave = '保存';
+const kDeviceNameInvalid = '1〜64文字で入力してください';
+const kPairedPcs = 'ペア済みの PC';
+const kNoPairedPcs = 'ペア済みの PC はありません';
+const kDelete = '削除';
+const kProSection = 'RemoDeck Pro';
+const kRemoveAdsPrefix = '広告を消す — ';
+const kRestorePurchases = '購入を復元';
+const kProPurchased = 'Pro 購入済み';
+const kAbout = '情報';
+const kVersion = 'バージョン';
+const kPrivacyPolicy = 'プライバシーポリシー';
+const kSupport = 'サポート';

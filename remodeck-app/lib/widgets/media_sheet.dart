@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:remodeck/services/haptics.dart';
 import 'package:remodeck/models/message.dart';
 
 /// Media sheet — playback controls + volume row.
@@ -69,7 +69,7 @@ class _MediaSheetState extends State<MediaSheet> {
                   size: 28,
                 ),
                 onPressed: () {
-                  HapticFeedback.lightImpact();
+                  Haptics.light();
                   _sendMedia('mute');
                   setState(() => _volume = 0);
                 },
@@ -77,7 +77,7 @@ class _MediaSheetState extends State<MediaSheet> {
               IconButton(
                 icon: Icon(Icons.remove, color: _textMuted, size: 20),
                 onPressed: () {
-                  HapticFeedback.lightImpact();
+                  Haptics.light();
                   _sendMedia('vol_down');
                   setState(() => _volume = (_volume - 0.05).clamp(0.0, 1.0));
                 },
@@ -104,7 +104,7 @@ class _MediaSheetState extends State<MediaSheet> {
               IconButton(
                 icon: Icon(Icons.add, color: _textMuted, size: 20),
                 onPressed: () {
-                  HapticFeedback.lightImpact();
+                  Haptics.light();
                   _sendMedia('vol_up');
                   setState(() => _volume = (_volume + 0.05).clamp(0.0, 1.0));
                 },
@@ -128,7 +128,7 @@ class _MediaSheetState extends State<MediaSheet> {
       child: IconButton(
         icon: Icon(icon, size: size * 0.6),
         onPressed: () {
-          HapticFeedback.mediumImpact();
+          Haptics.medium();
           onPressed();
         },
         color: isPrimary ? _primary : _text,

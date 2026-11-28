@@ -15,6 +15,7 @@ import 'package:remodeck/screens/connect_screen.dart';
 import 'package:remodeck/screens/control_screen.dart';
 import 'package:remodeck/widgets/session_listener.dart';
 import 'package:remodeck/screens/settings_screen.dart';
+import 'package:remodeck/services/usage_gate.dart';
 import 'package:remodeck/widgets/usage_timer_dialog.dart';
 
 /// Root app widget — manages service initialization and navigation.
@@ -43,8 +44,9 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
   AdService? _adService;
   StreamSubscription<void>? _timerSub;
 
-  /// True while a finger is on the trackpad (Task 8 uses it to defer ads).
+  /// True while a finger is on the trackpad (defers the ad gate).
   final _trackpadTouching = ValueNotifier<bool>(false);
+  late final UsageGate _usageGate;
 
   bool _wasConnected =
       false; // connected at some point since the last idle/failed
@@ -68,6 +70,11 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
     _discovery = DiscoveryService(BonsoirBrowser(), _pairedMacs);
     _settingsStore = SettingsStore(widget.prefs);
     _proService = ProService(widget.prefs);
+    _usageGate = UsageGate(
+      touching: _trackpadTouching,
+      isPro: () => _proService.isPro,
+      show: _showUsageTimerDialog,
+    );
     // Ads and IAP are not available on web
     if (!kIsWeb) {
       try {
@@ -90,7 +97,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
               // Purchase from the usage gate was canceled or failed —
               // show the gate again so the limit can't be bypassed.
               _awaitingGatePurchase = false;
-              _showUsageTimerDialog();
+              _usageGate.maybeShowUsageGate();
             }
           }
         });
@@ -105,7 +112,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
           _adService = AdService();
           _adService!.initialize();
           _timerSub = _adService!.onTimerExpired.listen((_) {
-            _showUsageTimerDialog();
+            _usageGate.maybeShowUsageGate();
           });
         } catch (e) {
           debugPrint('Ad init failed: $e');
@@ -195,7 +202,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
                 Navigator.of(dialogContext).pop();
                 _usageGateShowing = false;
                 if (_purchaseService == null) {
-                  _showUsageTimerDialog();
+                  _usageGate.maybeShowUsageGate();
                   return;
                 }
                 _awaitingGatePurchase = true;
@@ -216,25 +223,46 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
     _purchaseService?.dispose();
     _sessionSub?.cancel();
     _session.dispose();
+    _usageGate.dispose();
     _trackpadTouching.dispose();
+    _settingsStore.dispose();
     super.dispose();
   }
 
+  Widget _settingsScreen() => SettingsScreen(
+    settingsStore: _settingsStore,
+    proService: _proService,
+    purchaseService: _purchaseService,
+    session: _session,
+    paired: _pairedMacs,
+    identity: _identity,
+    onPairedChanged: _discovery.refresh,
+  );
+
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: _settingsStore.themeMode,
+      builder: (context, themeMode, _) => _buildApp(themeMode),
+    );
+  }
+
+  ThemeData get _theme => ThemeData(
+    brightness: Brightness.dark,
+    scaffoldBackgroundColor: _background,
+    colorScheme: const ColorScheme.dark(surface: _surface, primary: _primary),
+    appBarTheme: const AppBarTheme(backgroundColor: _surface, elevation: 0),
+  );
+
+  Widget _buildApp(ThemeMode themeMode) {
     return MaterialApp(
       title: 'RemoDeck',
       debugShowCheckedModeBanner: false,
       navigatorKey: navigatorKey,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: _background,
-        colorScheme: const ColorScheme.dark(
-          surface: _surface,
-          primary: _primary,
-        ),
-        appBarTheme: const AppBarTheme(backgroundColor: _surface, elevation: 0),
-      ),
+      // TODO(Task 9): real light colors; both themes are dark until then.
+      themeMode: themeMode,
+      theme: _theme,
+      darkTheme: _theme,
       home: SessionListener(
         session: _session,
         child:
@@ -245,14 +273,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
                   trackpadTouching: _trackpadTouching,
                   onOpenSettings: () {
                     navigatorKey.currentState?.push(
-                      MaterialPageRoute(
-                        builder:
-                            (_) => SettingsScreen(
-                              settingsStore: _settingsStore,
-                              proService: _proService,
-                              purchaseService: _purchaseService,
-                            ),
-                      ),
+                      MaterialPageRoute(builder: (_) => _settingsScreen()),
                     );
                   },
                 )
@@ -263,14 +284,6 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
                   prefs: widget.prefs,
                 ),
       ),
-      routes: {
-        '/settings':
-            (_) => SettingsScreen(
-              settingsStore: _settingsStore,
-              proService: _proService,
-              purchaseService: _purchaseService,
-            ),
-      },
     );
   }
 }

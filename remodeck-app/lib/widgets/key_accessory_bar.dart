@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:remodeck/services/haptics.dart';
 import 'package:remodeck/screens/strings_tmp.dart';
 
 /// Mac modifier / special keys shown above the iPhone keyboard.
@@ -69,7 +69,7 @@ class KeyAccessoryBar extends StatelessWidget {
           canRequestFocus: false,
           borderRadius: BorderRadius.circular(8),
           onTap: () {
-            HapticFeedback.selectionClick();
+            Haptics.selection();
             isMod ? onModifier(name) : onKey(name);
           },
           child: ConstrainedBox(

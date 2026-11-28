@@ -2,7 +2,18 @@ import 'dart:async';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:remodeck/services/pro_service.dart';
 
-class PurchaseService {
+/// What the settings screen needs from the store.
+abstract class PurchaseGateway {
+  String get price;
+  Stream<String> get statusStream;
+  Future<void> buyPro();
+  Future<void> restorePurchases();
+}
+
+/// Shown until the store returns the real localized price.
+const kFallbackPrice = '\$2.99';
+
+class PurchaseService implements PurchaseGateway {
   static const _proProductId = 'remodeck_pro';
 
   final InAppPurchase _iap = InAppPurchase.instance;
@@ -10,11 +21,13 @@ class PurchaseService {
   StreamSubscription<List<PurchaseDetails>>? _subscription;
 
   final _statusController = StreamController<String>.broadcast();
+  @override
   Stream<String> get statusStream => _statusController.stream;
 
   ProductDetails? _proProduct;
   bool get isAvailable => _proProduct != null;
-  String get price => _proProduct?.price ?? '\$4.99';
+  @override
+  String get price => _proProduct?.price ?? kFallbackPrice;
 
   PurchaseService(this._proService);
 
@@ -43,6 +56,7 @@ class PurchaseService {
     }
   }
 
+  @override
   Future<void> buyPro() async {
     if (_proProduct == null) {
       _statusController.add('Product not available');
@@ -52,6 +66,7 @@ class PurchaseService {
     await _iap.buyNonConsumable(purchaseParam: purchaseParam);
   }
 
+  @override
   Future<void> restorePurchases() async {
     await _iap.restorePurchases();
   }

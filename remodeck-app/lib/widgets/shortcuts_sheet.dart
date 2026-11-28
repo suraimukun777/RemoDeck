@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:remodeck/services/haptics.dart';
 import 'package:remodeck/input/shortcuts.dart';
 import 'package:remodeck/models/message.dart';
 import 'package:remodeck/screens/strings_tmp.dart';
@@ -32,7 +32,7 @@ class ShortcutsSheet extends StatelessWidget {
                 key: Key('shortcut_${s.labelKey}'),
                 borderRadius: BorderRadius.circular(12),
                 onTap: () {
-                  HapticFeedback.lightImpact();
+                  Haptics.light();
                   onMessage(
                     s.keys.length == 1
                         ? RemoDeckMessage.keyPress(s.keys.first)

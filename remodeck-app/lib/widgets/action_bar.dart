@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:remodeck/services/haptics.dart';
 import 'package:remodeck/screens/strings_tmp.dart';
 
 /// Bottom bar under the trackpad: キーボード / ショートカット / メディア / コピペ.
@@ -34,7 +34,7 @@ class ActionBar extends StatelessWidget {
       child: InkWell(
         key: key,
         onTap: () {
-          HapticFeedback.lightImpact();
+          Haptics.light();
           onTap();
         },
         child: Padding(

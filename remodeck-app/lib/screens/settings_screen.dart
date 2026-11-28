@@ -1,44 +1,135 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:remodeck/services/settings_store.dart';
+import 'package:remodeck/screens/strings_tmp.dart';
+import 'package:remodeck/services/identity_store.dart';
+import 'package:remodeck/services/paired_mac_store.dart';
 import 'package:remodeck/services/pro_service.dart';
 import 'package:remodeck/services/purchase_service.dart';
+import 'package:remodeck/services/remote_session.dart';
+import 'package:remodeck/services/settings_store.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-/// Settings screen — mouse, appearance, pro, about.
+const kPrivacyUrl = 'https://remodeck.vercel.app/privacy.html';
+const kSupportUrl = 'https://remodeck.vercel.app/';
+
+// TODO: read from package_info_plus if that dependency is ever added.
+const kAppVersion = '1.0.0';
+
+Future<void> _launch(String url) async {
+  await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+}
+
+/// Settings: connection, display, trackpad, device name, paired PCs, Pro, about.
 class SettingsScreen extends StatefulWidget {
-  final SettingsStore settingsStore;
-  final ProService proService;
-  final PurchaseService? purchaseService;
-
   const SettingsScreen({
     super.key,
     required this.settingsStore,
     required this.proService,
+    required this.session,
+    required this.paired,
+    required this.identity,
     this.purchaseService,
+    this.onPairedChanged,
+    this.openUrl = _launch,
   });
+
+  final SettingsStore settingsStore;
+  final ProService proService;
+  final RemoteSession session;
+  final PairedMacStore paired;
+  final IdentityStore identity;
+  final PurchaseGateway? purchaseService;
+
+  /// Called after a paired Mac was forgotten (refreshes discovery).
+  final VoidCallback? onPairedChanged;
+  final Future<void> Function(String url) openUrl;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  // Design tokens
-  static const _background = Color(0xFF0F1117);
   static const _surface = Color(0xFF1A1D27);
   static const _primary = Color(0xFF3B82F6);
   static const _text = Color(0xFFE2E8F0);
   static const _textMuted = Color(0xFF64748B);
   static const _border = Color(0xFF2A2E3B);
 
+  final _nameCtl = TextEditingController();
+  String? _nameError;
+  bool _nameSaved = false;
+  List<PairedMac> _macs = const [];
+  StreamSubscription<String>? _purchaseSub;
+  StreamSubscription<SessionStatus>? _statusSub;
+  late SessionStatus _status = widget.session.current;
+
   bool get _isPro => widget.proService.isPro;
+
+  @override
+  void initState() {
+    super.initState();
+    _purchaseSub = widget.purchaseService?.statusStream.listen((_) {
+      if (mounted) setState(() {});
+    });
+    _statusSub = widget.session.status.listen((s) {
+      if (mounted) setState(() => _status = s);
+    });
+    _load();
+  }
+
+  Future<void> _load() async {
+    final name = await widget.identity.displayName();
+    final macs = await widget.paired.all();
+    if (!mounted) return;
+    setState(() {
+      _nameCtl.text = name;
+      _macs = macs;
+    });
+  }
+
+  @override
+  void dispose() {
+    _purchaseSub?.cancel();
+    _statusSub?.cancel();
+    _nameCtl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveName() async {
+    try {
+      await widget.identity.setDisplayName(_nameCtl.text);
+      final saved = await widget.identity.displayName();
+      if (!mounted) return;
+      setState(() {
+        _nameCtl.text = saved;
+        _nameError = null;
+        _nameSaved = true;
+      });
+    } on ArgumentError {
+      if (!mounted) return;
+      setState(() {
+        _nameError = kDeviceNameInvalid;
+        _nameSaved = false;
+      });
+    }
+  }
+
+  Future<void> _forget(PairedMac m) async {
+    await widget.session.forget(m.id);
+    widget.onPairedChanged?.call();
+    final macs = await widget.paired.all();
+    if (mounted) setState(() => _macs = macs);
+  }
+
+  bool get _connected => _status.state == SessionState.connected;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _background,
       appBar: AppBar(
-        backgroundColor: _surface,
         title: const Text(
-          'Settings',
+          kSettings,
+          maxLines: 1,
           style: TextStyle(color: _text, fontWeight: FontWeight.bold),
         ),
         iconTheme: const IconThemeData(color: _text),
@@ -46,90 +137,56 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Mouse section
-          _sectionHeader('Mouse'),
-          const SizedBox(height: 8),
-          _buildCard([
-            _sliderRow(
-              label: 'Sensitivity',
-              value: widget.settingsStore.sensitivity,
-              min: 0.5,
-              max: 3.0,
-              locked: !_isPro,
-              onChanged: (v) {
-                widget.settingsStore.setSensitivity(v);
-                setState(() {});
-              },
-            ),
-            const Divider(color: _border, height: 1),
-            _switchRow(
-              label: 'Acceleration',
-              value: widget.settingsStore.acceleration,
-              locked: !_isPro,
-              onChanged: (v) {
-                widget.settingsStore.setAcceleration(v);
-                setState(() {});
-              },
-            ),
-          ]),
-          const SizedBox(height: 24),
-
-          // Appearance section
-          _sectionHeader('Appearance'),
-          const SizedBox(height: 8),
-          _buildCard([
-            _switchRow(
-              label: 'Dark Mode',
-              value: widget.settingsStore.darkMode,
-              locked: !_isPro,
-              onChanged: (v) {
-                widget.settingsStore.setDarkMode(v);
-                setState(() {});
-              },
-            ),
-          ]),
-          const SizedBox(height: 24),
-
-          // Pro section
-          if (!_isPro) ...[
-            _sectionHeader('Pro'),
-            const SizedBox(height: 8),
-            _buildCard([
+          if (_connected) ...[
+            _header(kConnectedMac),
+            _card([
               ListTile(
-                title: const Text(
-                  'Upgrade to Pro',
-                  style: TextStyle(color: _text),
+                title: Text(
+                  _status.macName ?? '',
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: _text),
                 ),
-                subtitle: Text(
-                  widget.purchaseService?.price ?? '\$4.99',
-                  style: const TextStyle(color: _textMuted, fontSize: 12),
-                ),
-                trailing: const Icon(Icons.star, color: Colors.amber),
-                onTap: () => widget.purchaseService?.buyPro(),
               ),
-              const Divider(color: _border, height: 1),
+              _divider,
               ListTile(
-                title: const Text(
-                  'Restore Purchases',
-                  style: TextStyle(color: _text),
-                ),
-                leading: const Icon(Icons.restore, color: _textMuted, size: 16),
-                onTap: () => widget.purchaseService?.restorePurchases(),
+                title: _label(kDisconnectFromMac, color: const Color(0xFFEF4444)),
+                onTap: () {
+                  widget.session.disconnect();
+                  Navigator.of(context).maybePop();
+                },
               ),
             ]),
-            const SizedBox(height: 24),
           ],
-
-          // About section
-          _sectionHeader('About'),
-          const SizedBox(height: 8),
-          _buildCard([
-            const ListTile(
-              title: Text('RemoDeck v0.1.0', style: TextStyle(color: _text)),
-              subtitle: Text(
-                'Remote control your PC',
-                style: TextStyle(color: _textMuted, fontSize: 12),
+          _header(kDisplay),
+          _card([_themeRow()]),
+          _header(kTrackpadSection),
+          _card([_sensitivityRow(), _divider, _hapticsRow()]),
+          _header(kThisIphoneName),
+          _card([_nameRow()]),
+          _header(kPairedPcs),
+          _card(_pairedRows()),
+          _header(kProSection),
+          _card(_proRows()),
+          _header(kAbout),
+          _card([
+            ListTile(
+              title: _label(kVersion),
+              trailing: const Text(
+                kAppVersion,
+                style: TextStyle(color: _textMuted),
               ),
+            ),
+            _divider,
+            ListTile(
+              title: _label(kPrivacyPolicy),
+              onTap: () => widget.openUrl(kPrivacyUrl),
+            ),
+            _divider,
+            ListTile(
+              title: _label(kSupport),
+              onTap: () => widget.openUrl(kSupportUrl),
             ),
           ]),
         ],
@@ -137,111 +194,197 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _sectionHeader(String title) {
-    return Text(
-      title.toUpperCase(),
+  Widget _label(String s, {Color color = _text}) => Text(
+    s,
+    maxLines: 1,
+    softWrap: false,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(color: color),
+  );
+
+  Widget get _divider => const Divider(color: _border, height: 1);
+
+  Widget _header(String title) => Padding(
+    padding: const EdgeInsets.only(top: 24, bottom: 8),
+    child: Text(
+      title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
       style: const TextStyle(
         color: _textMuted,
-        fontSize: 11,
-        letterSpacing: 2,
+        fontSize: 12,
+        letterSpacing: 1,
         fontWeight: FontWeight.w600,
       ),
-    );
-  }
+    ),
+  );
 
-  Widget _buildCard(List<Widget> children) {
-    return Container(
-      decoration: BoxDecoration(
-        color: _surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _border),
-      ),
-      child: Column(children: children),
-    );
-  }
+  Widget _card(List<Widget> children) => Container(
+    decoration: BoxDecoration(
+      color: _surface,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: _border),
+    ),
+    child: Column(children: children),
+  );
 
-  Widget _sliderRow({
-    required String label,
-    required double value,
-    required double min,
-    required double max,
-    required bool locked,
-    required ValueChanged<double> onChanged,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 3,
-            child: Row(
-              children: [
-                Text(label, style: const TextStyle(color: _text)),
-                if (locked) ...[
-                  const SizedBox(width: 6),
-                  const Icon(Icons.lock, color: _textMuted, size: 14),
-                ],
-              ],
-            ),
-          ),
-          Expanded(
-            flex: 5,
-            child: SliderTheme(
-              data: SliderThemeData(
-                activeTrackColor: locked ? _textMuted : _primary,
-                inactiveTrackColor: _border,
-                thumbColor: locked ? _textMuted : _primary,
-                trackHeight: 4,
+  Widget _themeRow() {
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: widget.settingsStore.themeMode,
+      builder: (_, mode, _) => Padding(
+        padding: const EdgeInsets.all(12),
+        child: SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<ThemeMode>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(
+                value: ThemeMode.system,
+                label: Text(kThemeSystem, maxLines: 1, softWrap: false),
               ),
+              ButtonSegment(
+                value: ThemeMode.light,
+                label: Text(kThemeLight, maxLines: 1, softWrap: false),
+              ),
+              ButtonSegment(
+                value: ThemeMode.dark,
+                label: Text(kThemeDark, maxLines: 1, softWrap: false),
+              ),
+            ],
+            selected: {mode},
+            onSelectionChanged: (s) => widget.settingsStore.setThemeMode(s.first),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sensitivityRow() {
+    return ValueListenableBuilder<double>(
+      valueListenable: widget.settingsStore.sensitivity,
+      builder: (_, v, _) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: [
+            SizedBox(width: 48, child: _label(kSensitivity)),
+            Expanded(
               child: Slider(
-                value: value,
-                min: min,
-                max: max,
-                onChanged: locked ? null : onChanged,
+                key: const Key('sensitivity_slider'),
+                value: v,
+                min: SettingsStore.minSensitivity,
+                max: SettingsStore.maxSensitivity,
+                activeColor: _primary,
+                onChanged: widget.settingsStore.setSensitivity,
+              ),
+            ),
+            SizedBox(
+              width: 32,
+              child: Text(
+                v.toStringAsFixed(1),
+                textAlign: TextAlign.right,
+                style: const TextStyle(color: _textMuted, fontSize: 12),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _hapticsRow() {
+    return ValueListenableBuilder<bool>(
+      valueListenable: widget.settingsStore.haptics,
+      builder: (_, on, _) => ListTile(
+        title: _label(kHaptics),
+        trailing: Switch(
+          key: const Key('haptics_switch'),
+          value: on,
+          activeColor: _primary,
+          onChanged: widget.settingsStore.setHaptics,
+        ),
+      ),
+    );
+  }
+
+  Widget _nameRow() {
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: TextField(
+              key: const Key('device_name_field'),
+              controller: _nameCtl,
+              maxLines: 1,
+              style: const TextStyle(color: _text),
+              onChanged: (_) {
+                if (_nameError != null || _nameSaved) {
+                  setState(() {
+                    _nameError = null;
+                    _nameSaved = false;
+                  });
+                }
+              },
+              decoration: InputDecoration(
+                isDense: true,
+                errorText: _nameError,
+                errorMaxLines: 1,
               ),
             ),
           ),
-          SizedBox(
-            width: 36,
-            child: Text(
-              value.toStringAsFixed(1),
-              style: const TextStyle(color: _textMuted, fontSize: 12),
-              textAlign: TextAlign.right,
-            ),
+          const SizedBox(width: 8),
+          TextButton(
+            key: const Key('device_name_save'),
+            onPressed: _saveName,
+            child: const Text(kSave, maxLines: 1, softWrap: false),
           ),
         ],
       ),
     );
   }
 
-  Widget _switchRow({
-    required String label,
-    required bool value,
-    required bool locked,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Row(
-              children: [
-                Text(label, style: const TextStyle(color: _text)),
-                if (locked) ...[
-                  const SizedBox(width: 6),
-                  const Icon(Icons.lock, color: _textMuted, size: 14),
-                ],
-              ],
+  List<Widget> _pairedRows() {
+    if (_macs.isEmpty) {
+      return [ListTile(title: _label(kNoPairedPcs, color: _textMuted))];
+    }
+    final rows = <Widget>[];
+    for (final m in _macs) {
+      if (rows.isNotEmpty) rows.add(_divider);
+      rows.add(
+        ListTile(
+          title: _label(m.name),
+          trailing: TextButton(
+            key: Key('forget_${m.id}'),
+            onPressed: () => _forget(m),
+            child: const Text(
+              kDelete,
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(color: Color(0xFFEF4444)),
             ),
           ),
-          Switch(
-            value: value,
-            onChanged: locked ? null : onChanged,
-            activeColor: _primary,
-          ),
-        ],
+        ),
+      );
+    }
+    return rows;
+  }
+
+  List<Widget> _proRows() {
+    if (_isPro) {
+      return [ListTile(title: _label(kProPurchased))];
+    }
+    final price = widget.purchaseService?.price ?? kFallbackPrice;
+    return [
+      ListTile(
+        title: _label('$kRemoveAdsPrefix$price'),
+        onTap: () => widget.purchaseService?.buyPro(),
       ),
-    );
+      _divider,
+      ListTile(
+        title: _label(kRestorePurchases),
+        onTap: () => widget.purchaseService?.restorePurchases(),
+      ),
+    ];
   }
 }

@@ -107,7 +107,7 @@ class _ControlScreenState extends State<ControlScreen> {
                 padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
                 child: Trackpad(
                   onMessage: _send,
-                  sensitivity: widget.settings.sensitivityListenable,
+                  sensitivity: widget.settings.sensitivity,
                   touching: widget.trackpadTouching,
                 ),
               ),
