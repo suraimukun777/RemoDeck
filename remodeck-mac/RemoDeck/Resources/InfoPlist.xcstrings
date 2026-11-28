@@ -1,0 +1,22 @@
+{
+  "sourceLanguage": "en",
+  "version": "1.0",
+  "strings": {
+    "NSLocalNetworkUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RemoDeck uses the local network to accept connections from your iPhone on the same network."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RemoDeck は同じネットワーク上の iPhone から接続を受け付けるためにローカルネットワークを使用します。"
+          }
+        }
+      }
+    }
+  }
+}

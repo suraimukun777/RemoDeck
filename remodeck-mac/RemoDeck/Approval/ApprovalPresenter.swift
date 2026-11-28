@@ -6,17 +6,26 @@ import AppKit
 final class AlertApprovalPresenter: ApprovalPresenting {
     private var alert: NSAlert?
     private var decide: ((Bool) -> Void)?
+    private var currentId: UUID?
+    private var enableWork: DispatchWorkItem?
 
-    func present(deviceName: String, sas: String, decide: @escaping (Bool) -> Void) {
+    func present(id: UUID, deviceName: String, sas: String, decide: @escaping (Bool) -> Void) {
         guard alert == nil else { decide(false); return }   // already showing one
         NSApp.activate(ignoringOtherApps: true)
         let a = NSAlert()
         a.messageText = String(format: String(localized: "Connection from \"%@\""), truncatedName(deviceName, max: 20))
-        a.addButton(withTitle: String(localized: "Allow"))
+        // Deny is the default (Return) and Esc; Allow has no key equivalent and is disabled for the first
+        // second, so typing at the moment the alert appears can never approve a pairing.
+        let allowBtn = a.addButton(withTitle: String(localized: "Allow"))
         let deny = a.addButton(withTitle: String(localized: "Deny"))
-        deny.keyEquivalent = "\u{1b}"
-        a.buttons[0].target = self; a.buttons[0].action = #selector(allow)
+        allowBtn.keyEquivalent = ""
+        deny.keyEquivalent = "\r"
+        allowBtn.isEnabled = false
+        allowBtn.target = self; allowBtn.action = #selector(allow)
         deny.target = self; deny.action = #selector(deny(_:))
+        let work = DispatchWorkItem { [weak allowBtn] in allowBtn?.isEnabled = true }
+        enableWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: work)
 
         let body = NSTextField(labelWithString: String(localized: "Allow only if it matches the number on your iPhone"))
         body.lineBreakMode = .byClipping
@@ -27,10 +36,17 @@ final class AlertApprovalPresenter: ApprovalPresenting {
         stack.orientation = .vertical
         stack.spacing = 8
         stack.alignment = .centerX
+        // Invisible 1pt button giving Deny the Esc key (NSAlert only binds Esc to a button titled "Cancel").
+        let esc = NSButton(title: "", target: self, action: #selector(deny(_:)))
+        esc.keyEquivalent = "\u{1b}"
+        esc.isBordered = false
+        esc.frame = NSRect(x: 0, y: 0, width: 1, height: 1)
+        stack.addArrangedSubview(esc)
         stack.frame.size = stack.fittingSize
         a.accessoryView = stack
 
         self.alert = a
+        self.currentId = id
         self.decide = decide
         a.layout()
         a.window.level = .floating
@@ -38,10 +54,17 @@ final class AlertApprovalPresenter: ApprovalPresenting {
         a.window.makeKeyAndOrderFront(nil)
     }
 
-    func dismiss() {
+    func dismiss(id: UUID) {
+        guard id == currentId else { return }
+        close()
+    }
+
+    private func close() {
+        enableWork?.cancel(); enableWork = nil
         alert?.window.orderOut(nil)
         alert = nil
         decide = nil
+        currentId = nil
     }
 
     @objc private func allow() { finish(true) }
@@ -49,7 +72,7 @@ final class AlertApprovalPresenter: ApprovalPresenting {
 
     private func finish(_ approved: Bool) {
         let d = decide
-        dismiss()
+        close()
         d?(approved)
     }
 

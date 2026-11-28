@@ -84,6 +84,8 @@ final class WebSocketServer {
     }
 
     /// Removes the device from the trusted list and closes every session belonging to it.
+    /// Called from the main thread with `queue.sync`: code running on the server queue must NEVER
+    /// `DispatchQueue.main.sync` (deadlock); hop to main with `async` only.
     func revoke(deviceId: String) throws {
         try queue.sync {
             try trust.remove(id: deviceId)
@@ -221,7 +223,7 @@ final class WebSocketServer {
             case let .requestApproval(name, sas):
                 let session = adapter.session
                 DispatchQueue.main.async { [weak self, approval] in
-                    approval.present(deviceName: name, sas: sas) { approved in
+                    approval.present(id: session.id, deviceName: name, sas: sas) { approved in
                         self?.queue.async {
                             guard let self, let a = self.connections[session.id] else { return }
                             self.execute(session.approvalDecided(approved), for: a)
@@ -229,7 +231,8 @@ final class WebSocketServer {
                     }
                 }
             case .cancelApproval:
-                DispatchQueue.main.async { [approval] in approval.dismiss() }
+                let sid = adapter.session.id
+                DispatchQueue.main.async { [approval] in approval.dismiss(id: sid) }
             case .input(let commands):
                 injector.perform(commands)
             case .deviceConnected(let name):

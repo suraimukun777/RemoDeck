@@ -36,6 +36,6 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 RemoDeck</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>RemoDeck は同じネットワーク上の iPhone から接続を受け付けるためにローカルネットワークを使用します。</string>
+	<string>RemoDeck uses the local network to accept connections from your iPhone on the same network.</string>
 </dict>
 </plist>

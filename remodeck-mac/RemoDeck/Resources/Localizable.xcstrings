@@ -609,6 +609,22 @@
           }
         }
       }
+    },
+    "The server is not running": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server is not running"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバーが起動していません"
+          }
+        }
+      }
     }
   }
 }

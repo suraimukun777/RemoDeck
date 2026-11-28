@@ -3,8 +3,9 @@ import Foundation
 /// Shows the pairing approval dialog (PROTOCOL.md §4.7). See AlertApprovalPresenter.
 /// Called on the main thread. `decide` may be called from any thread, at most once.
 protocol ApprovalPresenting {
-    func present(deviceName: String, sas: String, decide: @escaping (Bool) -> Void)
-    func dismiss()
+    func present(id: UUID, deviceName: String, sas: String, decide: @escaping (Bool) -> Void)
+    /// Closes the alert only if it belongs to request `id` (a rejected concurrent request must not close another).
+    func dismiss(id: UUID)
 }
 
 #if DEBUG
@@ -12,11 +13,11 @@ protocol ApprovalPresenting {
 struct DebugAutoApprove: ApprovalPresenting {
     static var isEnabled: Bool { ProcessInfo.processInfo.environment["REMODECK_AUTO_APPROVE"] == "1" }
 
-    func present(deviceName: String, sas: String, decide: @escaping (Bool) -> Void) {
+    func present(id: UUID, deviceName: String, sas: String, decide: @escaping (Bool) -> Void) {
         NSLog("RemoDeck DebugAutoApprove: approving %@ (SAS %@)", deviceName, sas)
         DispatchQueue.main.async { decide(true) }
     }
-    func dismiss() {}
+    func dismiss(id: UUID) {}
 }
 #endif
 

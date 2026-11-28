@@ -56,6 +56,7 @@ enum QR {
         let scale = max(1, floor(size / out.extent.width))
         let scaled = out.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         let rep = NSCIImageRep(ciImage: scaled)
+        rep.size = NSSize(width: scaled.extent.width, height: scaled.extent.height)
         let img = NSImage(size: rep.size)
         img.addRepresentation(rep)
         return img
@@ -66,7 +67,7 @@ struct QRImage: View {
     let text: String
     var body: some View {
         if let img = QR.image(text) {
-            Image(nsImage: img).interpolation(.none).resizable().frame(width: 200, height: 200)
+            Image(nsImage: img).interpolation(.none).resizable().frame(width: img.size.width, height: img.size.height)
         }
     }
 }

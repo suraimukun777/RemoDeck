@@ -33,7 +33,7 @@ targets:
         LSUIElement: true
         CFBundleLocalizations: [en, ja]
         NSHumanReadableCopyright: "© 2026 RemoDeck"
-        NSLocalNetworkUsageDescription: "RemoDeck は同じネットワーク上の iPhone から接続を受け付けるためにローカルネットワークを使用します。"
+        NSLocalNetworkUsageDescription: "RemoDeck uses the local network to accept connections from your iPhone on the same network."
         NSBonjourServices:
           - _remodeck._tcp
     entitlements:

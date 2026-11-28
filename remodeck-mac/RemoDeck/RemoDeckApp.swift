@@ -16,6 +16,10 @@ struct RemoDeckApp: App {
     }
 }
 
+struct ServerUnavailable: LocalizedError {
+    var errorDescription: String? { String(localized: "The server is not running") }
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
@@ -52,7 +56,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             serviceName: macName)
         self.server = server
         model.macId = Handshake.macId(staticPublicKey: identity.publicKey)
-        model.revokeDevice = { [weak server] id in try server?.revoke(deviceId: id) }
+        model.revokeDevice = { [weak server] id in
+            guard let server else { throw ServerUnavailable() }
+            try server.revoke(deviceId: id)
+        }
         server.start()
     }
 

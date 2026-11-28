@@ -22,7 +22,7 @@ struct TrustedDevicesView: View {
                 }
             }
             if let error {
-                Text("⚠︎ " + error).foregroundColor(.red).font(.caption).lineLimit(1).truncationMode(.tail)
+                Text("⚠︎ " + truncatedName(error, max: 50)).foregroundColor(.red).font(.caption).lineLimit(1).truncationMode(.tail)
             }
         }
         .padding(20)

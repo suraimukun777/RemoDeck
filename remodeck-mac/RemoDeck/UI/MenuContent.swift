@@ -17,7 +17,7 @@ struct MenuContent: View {
             }
         }
         if let alert = model.alert {
-            Text("⚠︎ " + alert)
+            Text("⚠︎ " + truncatedName(alert, max: 40))
             Button(String(localized: "Dismiss")) { model.alert = nil }
         }
         Divider()
@@ -26,7 +26,7 @@ struct MenuContent: View {
         Toggle(String(localized: "Launch at Login"), isOn: Binding(
             get: { model.loginItemEnabled },
             set: { model.setLoginItem($0) }))
-        if let err = model.loginItemError { Text("⚠︎ " + err) }
+        if let err = model.loginItemError { Text("⚠︎ " + truncatedName(err, max: 40)) }
         if model.updateAvailable != nil {
             Button(String(localized: "Update available")) { }   // Task 10 wires the action
         }

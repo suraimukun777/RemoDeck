@@ -30,7 +30,7 @@ struct PairingQRView: View {
             if let port = model.listeningPort, let macId = model.macId, let ip = LocalAddress.ipv4() {
                 QRImage(text: "remodeck://\(ip):\(port)?id=\(macId)")
                 Text(String(localized: "Scan with RemoDeck on your iPhone")).lineLimit(1)
-                Text("\(ip):\(String(port))").font(.caption.monospacedDigit()).foregroundColor(.secondary)
+                Text("\(ip):\(String(port))").font(.caption.monospacedDigit()).foregroundColor(.secondary).lineLimit(1).truncationMode(.tail)
             } else if model.listeningPort == nil {
                 Text(String(localized: "The server is not ready")).lineLimit(1)
             } else {
