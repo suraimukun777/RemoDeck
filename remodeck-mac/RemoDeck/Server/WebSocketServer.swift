@@ -1,0 +1,250 @@
+import Foundation
+import AppKit
+import Network
+import RemoDeckCore
+
+/// WebSocket listener + Bonjour advert (PROTOCOL.md §2, §2.1) and the glue that runs one `Session`
+/// per connection. All listener, connection and Session work happens on one serial queue.
+final class WebSocketServer {
+    static let serviceType = "_remodeck._tcp"
+
+    private let model: AppModel
+    private let makeSession: () -> Session
+    private let injector: InputInjector
+    private let approval: ApprovalPresenting
+    private let trust: TrustStore
+    private let macId: String
+    private let serviceName: String
+    private let limiter = HandshakeLimiter()
+    private let queue = DispatchQueue(label: "com.remodeck.mac.server")
+
+    private var listener: NWListener?
+    private var listenerGeneration = 0
+    private var requestedPort: UInt16? = ListenerPolicy.defaultPort
+    private var consecutiveFailures = 0
+    private var running = false
+    private var connections: [UUID: ConnectionAdapter] = [:]
+    private var timer: DispatchSourceTimer?
+    private var wakeObserver: NSObjectProtocol?
+
+    @MainActor
+    init(model: AppModel, makeSession: @escaping () -> Session, injector: InputInjector,
+         approval: ApprovalPresenting, macId: String, serviceName: String = Host.current().localizedName ?? "Mac") {
+        self.model = model
+        self.makeSession = makeSession
+        self.injector = injector
+        self.approval = approval
+        self.trust = model.trust
+        self.macId = macId
+        self.serviceName = serviceName
+    }
+
+    // MARK: - Lifecycle
+
+    func start() {
+        queue.async { [self] in
+            guard !running else { return }
+            running = true
+            requestedPort = ListenerPolicy.defaultPort
+            startListener()
+            let t = DispatchSource.makeTimerSource(queue: queue)
+            t.schedule(deadline: .now() + 0.5, repeating: 0.5)
+            t.setEventHandler { [weak self] in self?.onTimer() }
+            t.resume()
+            timer = t
+        }
+        // Sleep/wake and network changes can leave the listener dead or the Bonjour advert stale.
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: nil) { [weak self] _ in
+            guard let self else { return }
+            self.queue.async {
+                guard self.running else { return }
+                NSLog("RemoDeck: woke from sleep, restarting listener")
+                self.requestedPort = ListenerPolicy.defaultPort
+                self.consecutiveFailures = 0
+                self.startListener()
+            }
+        }
+    }
+
+    func stop() {
+        if let o = wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(o); wakeObserver = nil }
+        queue.sync {
+            running = false
+            timer?.cancel(); timer = nil
+            stopListener()
+            for c in connections.values { c.cancel() }
+        }
+    }
+
+    /// Removes the device from the trusted list and closes every session belonging to it.
+    func revoke(deviceId: String) throws {
+        try queue.sync {
+            try trust.remove(id: deviceId)
+            for c in connections.values where c.session.deviceId == deviceId {
+                NSLog("RemoDeck: revoked %@, closing session %@", deviceId, c.id.uuidString)
+                c.close()
+            }
+        }
+    }
+
+    // MARK: - Listener
+
+    private func stopListener() {
+        listenerGeneration += 1
+        listener?.stateUpdateHandler = nil
+        listener?.newConnectionHandler = nil
+        listener?.cancel()
+        listener = nil
+    }
+
+    private func startListener() {
+        stopListener()
+        let generation = listenerGeneration
+        let port = requestedPort
+        setStatus(.starting)
+
+        let params = NWParameters.tcp
+        params.allowLocalEndpointReuse = true
+        let ws = NWProtocolWebSocket.Options()
+        ws.autoReplyPing = true
+        ws.maximumMessageSize = FrameCipher.maxFrameBytes   // §2: larger frames close the connection
+        params.defaultProtocolStack.applicationProtocols.insert(ws, at: 0)
+
+        let l: NWListener
+        do {
+            if let port, let p = NWEndpoint.Port(rawValue: port) {
+                l = try NWListener(using: params, on: p)
+            } else {
+                l = try NWListener(using: params)
+            }
+        } catch {
+            NSLog("RemoDeck: cannot create listener on %@: %@", port.map(String.init) ?? "any", "\(error)")
+            handle(state: .failed(Self.failure(error)), generation: generation)
+            return
+        }
+        l.service = NWListener.Service(name: serviceName, type: Self.serviceType, domain: nil,
+                                       txtRecord: NWTXTRecord(["v": "1", "id": macId]))
+        l.stateUpdateHandler = { [weak self, weak l] state in
+            guard let self else { return }
+            if case .ready = state, let p = l?.port?.rawValue { self.consecutiveFailures = 0; self.setStatus(.ready(port: p)) }
+            self.handle(state: Self.like(state), generation: generation)
+        }
+        l.newConnectionHandler = { [weak self] conn in self?.accept(conn) }
+        listener = l
+        l.start(queue: queue)
+    }
+
+    private func handle(state: NWListenerStateLike, generation: Int) {
+        guard generation == listenerGeneration, running else { return }
+        switch ListenerPolicy.nextAction(after: state, port: requestedPort, consecutiveFailures: consecutiveFailures) {
+        case .none:
+            break
+        case .fallbackToAnyPort:
+            NSLog("RemoDeck: port %d in use, falling back to a system-chosen port", Int(requestedPort ?? 0))
+            requestedPort = nil
+            startListener()
+        case .restart(let delay):
+            consecutiveFailures += 1
+            NSLog("RemoDeck: listener stopped (%@), restarting in %.0fs", "\(state)", delay)
+            stopListener()
+            setStatus(.failed("待受を再開しています…"))
+            let g = listenerGeneration
+            queue.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, self.running, g == self.listenerGeneration else { return }
+                self.startListener()
+            }
+        }
+    }
+
+    private static func like(_ s: NWListener.State) -> NWListenerStateLike {
+        switch s {
+        case .setup: return .setup
+        case .waiting(let e): return .waiting(failure(e))
+        case .ready: return .ready
+        case .failed(let e): return .failed(failure(e))
+        case .cancelled: return .cancelled
+        @unknown default: return .setup
+        }
+    }
+
+    private static func failure(_ e: Error) -> NWListenerStateLike.Failure {
+        if case let NWError.posix(code) = e, code == .EADDRINUSE { return .addressInUse }
+        return .other("\(e)")
+    }
+
+    // MARK: - Connections
+
+    private func accept(_ conn: NWConnection) {
+        let adapter = ConnectionAdapter(connection: conn, session: makeSession(), queue: queue) { [weak self] a, event in
+            self?.deliver(event, to: a)
+        }
+        connections[adapter.id] = adapter
+        // §2: at most 8 unconfirmed handshakes, 2 per IP; the oldest ones are closed without a word.
+        for evicted in limiter.accept(id: adapter.id, ip: adapter.ip, now: Date()) {
+            connections[evicted]?.cancel()
+        }
+        adapter.start()
+    }
+
+    private func deliver(_ event: Inbound, to adapter: ConnectionAdapter) {
+        guard connections[adapter.id] === adapter else { return }
+        let out = adapter.session.receive(event)
+        if case .closed = event {
+            connections[adapter.id] = nil
+            limiter.closed(id: adapter.id)
+        }
+        execute(out, for: adapter)
+    }
+
+    private func onTimer() {
+        for id in limiter.expired(now: Date()) {   // §4.9: 5s from accept to confirm
+            if let c = connections[id] { c.cancel() } else { limiter.closed(id: id) }
+        }
+        for c in Array(connections.values) { execute(c.session.tick(), for: c) }
+    }
+
+    private func execute(_ out: [Outbound], for adapter: ConnectionAdapter) {
+        for o in out {
+            switch o {
+            case .sendText(let s): adapter.send(text: s)
+            case .sendBinary(let d): adapter.send(binary: d)
+            case .close: adapter.close()
+            case .confirmed: limiter.confirmed(id: adapter.id)
+            case let .requestApproval(name, sas):
+                let session = adapter.session
+                DispatchQueue.main.async { [weak self, approval] in
+                    approval.present(deviceName: name, sas: sas) { approved in
+                        self?.queue.async {
+                            guard let self, let a = self.connections[session.id] else { return }
+                            self.execute(session.approvalDecided(approved), for: a)
+                        }
+                    }
+                }
+            case .cancelApproval:
+                DispatchQueue.main.async { [approval] in approval.dismiss() }
+            case .input(let commands):
+                injector.perform(commands)
+            case .deviceConnected(let name):
+                NSLog("RemoDeck: device connected: %@", name)
+                onMain { $0.connectedDevice = name }
+            case .deviceDisconnected:
+                NSLog("RemoDeck: device disconnected")
+                onMain { $0.connectedDevice = nil }
+            case .kickSession(let id):
+                if let other = connections[id] { execute(other.session.takenOver(), for: other) }
+            case .clipboardFromPhone(let text):
+                NSLog("RemoDeck: clipboard from phone (%d chars), not handled yet", text.count)
+            }
+        }
+    }
+
+    // MARK: - Model updates
+
+    private func setStatus(_ s: ServerStatus) { onMain { $0.serverStatus = s } }
+
+    private func onMain(_ body: @escaping @MainActor (AppModel) -> Void) {
+        let model = self.model
+        DispatchQueue.main.async { MainActor.assumeIsolated { body(model) } }
+    }
+}

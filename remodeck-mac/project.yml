@@ -1,0 +1,60 @@
+name: RemoDeck
+options:
+  bundleIdPrefix: com.remodeck
+  deploymentTarget:
+    macOS: "13.0"
+  createIntermediateGroups: true
+packages:
+  RemoDeckCore:
+    path: RemoDeckCore
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "13.0"
+targets:
+  RemoDeck:
+    type: application
+    platform: macOS
+    deploymentTarget: "13.0"
+    sources:
+      - path: RemoDeck
+    dependencies:
+      - package: RemoDeckCore
+        product: RemoDeckCore
+    info:
+      path: RemoDeck/Resources/Info.plist
+      properties:
+        CFBundleName: RemoDeck
+        CFBundleDisplayName: RemoDeck
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
+        LSUIElement: true
+        NSHumanReadableCopyright: "© 2026 RemoDeck"
+        NSLocalNetworkUsageDescription: "RemoDeck は同じネットワーク上の iPhone から接続を受け付けるためにローカルネットワークを使用します。"
+        NSBonjourServices:
+          - _remodeck._tcp
+    entitlements:
+      path: RemoDeck/Resources/RemoDeck.entitlements
+      properties: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.remodeck.mac
+        PRODUCT_NAME: RemoDeck
+        DEVELOPMENT_TEAM: N9DQ8RB7VC
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_APP_SANDBOX: NO
+        ARCHS: "$(ARCHS_STANDARD)"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: YES
+        GENERATE_INFOPLIST_FILE: NO
+schemes:
+  RemoDeck:
+    build:
+      targets:
+        RemoDeck: all
+    run:
+      config: Debug
+    archive:
+      config: Release
