@@ -107,6 +107,14 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
       purchases.statusStream.listen((status) {
         _freeTier.onPurchaseEvent(status);
         if (_proService.isPro) {
+          // Pro arrived (e.g. after the gate's purchase timeout re-showed
+          // it): close an open gate — there is nothing left to choose.
+          final gate = _gateDialogContext;
+          if (_usageGateShowing && gate != null && gate.mounted) {
+            Navigator.of(gate).pop();
+          }
+          _usageGateShowing = false;
+          _gateDialogContext = null;
           _freeTier.clock = null;
           _adService?.dispose();
           _adService = null;
@@ -117,7 +125,6 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
       });
     }
     if (!kIsWeb) {
-
       // Initialize ad service for non-Pro users
       if (!_proService.isPro) {
         try {
@@ -193,6 +200,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
   }
 
   final navigatorKey = GlobalKey<NavigatorState>();
+  BuildContext? _gateDialogContext;
 
   /// Every 15 minutes (free tier): watch a short ad or upgrade to Pro.
   void _showUsageTimerDialog() {
@@ -203,27 +211,31 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder:
-          (dialogContext) => PopScope(
-            canPop: false,
-            child: UsageTimerDialog(
-              onWatchAd: () async {
-                Navigator.of(dialogContext).pop();
-                _usageGateShowing = false;
-                await _adService?.showInterstitial();
-                _adService?.startUsageTimer(
-                  running: _session.current.state == SessionState.connected,
-                );
-              },
-              onUpgradePro: () {
-                Navigator.of(dialogContext).pop();
-                _usageGateShowing = false;
-                // Re-shows the gate on error / cancel / timeout; Ask to Buy
-                // (pending) restarts the usage timer.
-                _freeTier.upgradeFromGate();
-              },
-            ),
+      builder: (dialogContext) {
+        _gateDialogContext = dialogContext;
+        return PopScope(
+          canPop: false,
+          child: UsageTimerDialog(
+            onWatchAd: () async {
+              Navigator.of(dialogContext).pop();
+              _usageGateShowing = false;
+              _gateDialogContext = null;
+              await _adService?.showInterstitial();
+              _adService?.startUsageTimer(
+                running: _session.current.state == SessionState.connected,
+              );
+            },
+            onUpgradePro: () {
+              Navigator.of(dialogContext).pop();
+              _usageGateShowing = false;
+              _gateDialogContext = null;
+              // Re-shows the gate on error / cancel / timeout; Ask to Buy
+              // (pending) restarts the usage timer.
+              _freeTier.upgradeFromGate();
+            },
           ),
+        );
+      },
     );
   }
 

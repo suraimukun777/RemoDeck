@@ -260,10 +260,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceNameInvalid => 'Enter 1–64 characters';
 
   @override
-  String get pairedPcs => 'Paired PCs';
+  String get pairedPcs => 'Paired Macs';
 
   @override
-  String get noPairedPcs => 'No paired PCs';
+  String get noPairedPcs => 'No paired Macs';
 
   @override
   String get delete => 'Delete';

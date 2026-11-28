@@ -260,10 +260,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get deviceNameInvalid => '1〜64文字で入力してください';
 
   @override
-  String get pairedPcs => 'ペア済みの PC';
+  String get pairedPcs => 'ペア済みの Mac';
 
   @override
-  String get noPairedPcs => 'ペア済みの PC はありません';
+  String get noPairedPcs => 'ペア済みの Mac はありません';
 
   @override
   String get delete => '削除';

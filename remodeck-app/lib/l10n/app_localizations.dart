@@ -596,13 +596,13 @@ abstract class AppLocalizations {
   /// No description provided for @pairedPcs.
   ///
   /// In ja, this message translates to:
-  /// **'ペア済みの PC'**
+  /// **'ペア済みの Mac'**
   String get pairedPcs;
 
   /// No description provided for @noPairedPcs.
   ///
   /// In ja, this message translates to:
-  /// **'ペア済みの PC はありません'**
+  /// **'ペア済みの Mac はありません'**
   String get noPairedPcs;
 
   /// No description provided for @delete.
