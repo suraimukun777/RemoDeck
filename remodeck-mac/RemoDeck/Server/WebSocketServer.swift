@@ -224,8 +224,13 @@ final class WebSocketServer {
         let pb = NSPasteboard.general
         let count = pb.changeCount
         guard count != lastChangeCount else { return }
-        lastChangeCount = count
-        guard let text = pb.string(forType: .string) else { return }
+        lastChangeCount = count   // consumed even when sync is off: turning it on never sends old copies
+        guard AppModel.sendClipboardEnabled else { clipboard.changeSkipped(); return }
+        let types = (pb.types ?? []).map(\.rawValue)
+        guard ClipboardSync.shouldSync(types: types), let text = pb.string(forType: .string) else {
+            clipboard.changeSkipped()   // consumed, never sent
+            return
+        }
         guard let toSend = clipboard.localChanged(text: text) else {
             #if DEBUG
             if !ClipboardSync.fits(text) { NSLog("RemoDeck: clipboard too large to sync (%d chars)", text.count) }

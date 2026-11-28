@@ -17,6 +17,14 @@ final class AppModel: ObservableObject {
     var updateURL: URL?                        // https download page from version.json
     @Published var macId: String?
     @Published var loginItemEnabled = false
+    /// Mac to iPhone clipboard sync (default on). Read from UserDefaults on the server queue; iPhone to Mac is unaffected.
+    @Published var sendClipboard: Bool = AppModel.sendClipboardEnabled {
+        didSet { UserDefaults.standard.set(sendClipboard, forKey: Self.sendClipboardKey) }
+    }
+    nonisolated static let sendClipboardKey = "sendMacClipboardToPhone"
+    nonisolated static var sendClipboardEnabled: Bool {
+        UserDefaults.standard.object(forKey: sendClipboardKey) as? Bool ?? true
+    }
     @Published var loginItemError: String?
     /// Set by the app delegate: removes a device from the trust list and closes its sessions.
     var revokeDevice: ((String) throws -> Void)?

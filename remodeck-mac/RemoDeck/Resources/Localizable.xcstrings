@@ -162,6 +162,22 @@
         }
       }
     },
+    "Send Mac clipboard to iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send Mac clipboard to iPhone"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac のコピーを iPhone に送る"
+          }
+        }
+      }
+    },
     "Update available": {
       "localizations": {
         "en": {

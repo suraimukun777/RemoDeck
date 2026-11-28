@@ -26,6 +26,7 @@ struct MenuContent: View {
         Toggle(String(localized: "Launch at Login"), isOn: Binding(
             get: { model.loginItemEnabled },
             set: { model.setLoginItem($0) }))
+        Toggle(String(localized: "Send Mac clipboard to iPhone"), isOn: $model.sendClipboard)
         if let err = model.loginItemError { Text("⚠︎ " + truncatedName(err, max: 40)) }
         if model.updateAvailable != nil {
             Button(String(localized: "Update available")) {
