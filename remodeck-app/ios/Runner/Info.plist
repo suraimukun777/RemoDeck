@@ -50,8 +50,6 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
-	<key>ITSAppUsesNonExemptEncryption</key>
-	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Mac 用アプリに表示される QR コードを読み取って接続するために使います</string>
 	<key>NSAppTransportSecurity</key>
