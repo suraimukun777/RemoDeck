@@ -324,6 +324,29 @@ void main() {
     );
   });
 
+  testWidgets('two busy emissions in one frame open one dialog', (t) async {
+    await pumpFlow(t);
+    const busy = SessionStatus(
+        state: SessionState.connecting, busyHolder: 'Pixel');
+    session.emit(busy);
+    session.emit(busy);
+    await t.pump();
+    await t.pump();
+    expect(find.byType(AlertDialog), findsOneWidget);
+  });
+
+  testWidgets('macIdentityChanged while reconnecting shows a banner', (t) async {
+    await pumpFlow(t);
+    session.emit(const SessionStatus(
+        state: SessionState.reconnecting,
+        failure: SessionFailure.macIdentityChanged));
+    await t.pump();
+    await t.pump();
+    expect(find.text(failureMessage(SessionFailure.macIdentityChanged)),
+        findsOneWidget);
+    expect(find.byType(MaterialBanner), findsOneWidget);
+  });
+
   test('every SessionFailure has a message', () {
     for (final f in SessionFailure.values) {
       expect(failureMessage(f), isNotEmpty, reason: f.name);

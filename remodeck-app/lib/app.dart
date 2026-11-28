@@ -6,6 +6,7 @@ import 'package:remodeck/services/discovery_service.dart';
 import 'package:remodeck/services/identity_store.dart';
 import 'package:remodeck/services/paired_mac_store.dart';
 import 'package:remodeck/services/remote_session.dart';
+import 'package:remodeck/services/session_supervisor.dart';
 import 'package:remodeck/services/settings_store.dart';
 import 'package:remodeck/services/pro_service.dart';
 import 'package:remodeck/services/purchase_service.dart';
@@ -35,15 +36,13 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
   late final RemoteSession _session;
   StreamSubscription<SessionStatus>? _sessionSub;
   late final DiscoveryService _discovery;
-  StreamSubscription<List<DiscoveredMac>>? _macSub;
-  MacEndpoint? _lastAt;
+  late final SessionSupervisor _supervisor;
   late final SettingsStore _settingsStore;
   late final ProService _proService;
   PurchaseService? _purchaseService;
   AdService? _adService;
   StreamSubscription<void>? _timerSub;
 
-  bool _isConnected = false;
   bool _wasConnected =
       false; // connected at some point since the last idle/failed
   bool _usageTimerStarted = false;
@@ -114,36 +113,24 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
 
     _sessionSub = _session.status.listen(_onSessionStatus);
     WidgetsBinding.instance.addObserver(this);
-    _macSub = _discovery.macs.listen(_onDiscovered);
-    _launchResume();
+    _supervisor = SessionSupervisor(
+      session: _session,
+      discovery: _discovery,
+      paired: _pairedMacs,
+      prefs: widget.prefs,
+    )..start();
+    _supervisor.launchResume();
   }
 
-  /// A Mac that restarted may be advertised on a new address/port: while we
-  /// are reconnecting to it, follow the discovered endpoint.
-  Future<void> _onDiscovered(List<DiscoveredMac> macs) async {
-    final cur = _session.current;
-    if (cur.state != SessionState.reconnecting || cur.macId == null) return;
-    final e =
-        macs.where((m) => m.endpoint.id == cur.macId).firstOrNull?.endpoint;
-    if (e == null) return;
-    try {
-      final mac = await _pairedMacs.byId(cur.macId!);
-      if (mac == null || !mounted) return;
-      final last = _lastAt;
-      final known =
-          last != null
-              ? (last.host == e.host && last.port == e.port)
-              : (mac.lastHost == e.host && mac.lastPort == e.port);
-      if (known || _session.current.state != SessionState.reconnecting) return;
-      _lastAt = e;
-      _session.resume(mac, e);
-    } on FormatException {
-      return;
-    }
-  }
+  /// Keep the control screen while a session that was connected reconnects
+  /// (including a re-resume to a rediscovered endpoint).
+  bool get _showHome =>
+      _wasConnected &&
+      (_session.current.state == SessionState.connected ||
+          _session.current.state == SessionState.reconnecting ||
+          _session.current.state == SessionState.connecting);
 
-  bool get _explained =>
-      widget.prefs.getBool(kLocalNetworkExplainedKey) ?? false;
+  bool get _explained => _supervisor.explained;
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -161,64 +148,23 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
     }
   }
 
-  /// Launch: resume the last used Mac, preferring its discovered endpoint
-  /// over the last known host/port.
-  Future<void> _launchResume() async {
-    try {
-      final id = await _pairedMacs.lastUsedId();
-      final mac = id == null ? null : await _pairedMacs.byId(id);
-      if (mac == null) return;
-      final found = _discovery.macs
-          .map(
-            (l) =>
-                l.where((m) => m.endpoint.id == mac.id).firstOrNull?.endpoint,
-          )
-          .firstWhere((e) => e != null)
-          .timeout(const Duration(seconds: 3))
-          .then<MacEndpoint?>((e) => e)
-          .catchError((_) => null);
-      await _discovery.start();
-      _discovery.refresh();
-      var at = await found;
-      if (at == null && mac.lastHost != null && mac.lastPort != null) {
-        at = MacEndpoint(
-          name: mac.name,
-          host: mac.lastHost!,
-          port: mac.lastPort!,
-          id: mac.id,
-        );
-      }
-      if (at == null || !mounted) return;
-      if (_session.current.state == SessionState.idle) {
-        _lastAt = at;
-        _session.resume(mac, at);
-      }
-    } catch (e) {
-      debugPrint('Launch resume skipped: $e');
-    }
-  }
-
   void _onSessionStatus(SessionStatus status) {
-    if (status.state == SessionState.connected) {
-      _wasConnected = true;
-      if (!_isConnected) {
-        setState(() => _isConnected = true);
+    switch (status.state) {
+      case SessionState.connected:
+        _wasConnected = true;
         // Start the 15-minute usage timer on first connection (non-Pro only)
         if (!_proService.isPro && !_usageTimerStarted) {
           _usageTimerStarted = true;
           _adService?.startUsageTimer();
         }
-      }
-    } else if (status.state == SessionState.failed ||
-        status.state == SessionState.idle) {
-      _wasConnected = false;
-      if (_isConnected) setState(() => _isConnected = false);
-    } else if (_isConnected && status.state != SessionState.reconnecting) {
-      setState(() => _isConnected = false);
-    } else {
-      // reconnecting: keep the control screen if we were connected.
-      setState(() {});
+      case SessionState.failed || SessionState.idle:
+        _wasConnected = false;
+      case SessionState.connecting ||
+          SessionState.reconnecting ||
+          SessionState.awaitingApproval:
+        break; // keep the control screen if we were connected
     }
+    setState(() {});
   }
 
   void _onDisconnect() {
@@ -264,7 +210,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _macSub?.cancel();
+    _supervisor.dispose();
     _discovery.dispose();
     _timerSub?.cancel();
     _adService?.dispose();
@@ -292,9 +238,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
       home: SessionListener(
         session: _session,
         child:
-            (_isConnected ||
-                    (_wasConnected &&
-                        _session.current.state == SessionState.reconnecting))
+            _showHome
                 ? HomeScreen(
                   session: _session,
                   settingsStore: _settingsStore,

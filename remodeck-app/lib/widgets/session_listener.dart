@@ -26,6 +26,9 @@ class _SessionListenerState extends State<SessionListener> {
   StreamSubscription<SessionStatus>? _sub;
   late SessionStatus _prev;
   BuildContext? _dialogContext;
+  bool _busyShowing = false; // set synchronously: one dialog at a time
+  bool _busyCancelled = false; // busy ended before the dialog was built
+  bool _bannerShown = false;
 
   @override
   void initState() {
@@ -59,12 +62,41 @@ class _SessionListenerState extends State<SessionListener> {
       );
     }
 
-    if (s.busyHolder != null && _dialogContext == null) {
+    // A different Mac answering at the pinned address: non-blocking banner
+    // (the final-failure SnackBar does not cover the reconnecting case).
+    final m = ScaffoldMessenger.maybeOf(context);
+    if (s.failure == SessionFailure.macIdentityChanged &&
+        s.state != SessionState.failed &&
+        !_bannerShown) {
+      _bannerShown = true;
+      m?.showMaterialBanner(
+        MaterialBanner(
+          content: Text(failureMessage(SessionFailure.macIdentityChanged)),
+          actions: [
+            TextButton(
+              onPressed: () => m.hideCurrentMaterialBanner(),
+              child: const Text(kClose, maxLines: 1, softWrap: false),
+            ),
+          ],
+        ),
+      );
+    } else if (_bannerShown &&
+        (s.state == SessionState.connected || s.state == SessionState.idle)) {
+      _bannerShown = false;
+      m?.hideCurrentMaterialBanner();
+    }
+
+    if (s.busyHolder != null && !_busyShowing) {
+      _busyShowing = true;
       _showBusy(s.busyHolder!);
-    } else if (s.busyHolder == null && _dialogContext != null) {
-      final c = _dialogContext!;
+    } else if (s.busyHolder == null && _busyShowing) {
+      final c = _dialogContext;
       _dialogContext = null;
-      if (c.mounted) Navigator.of(c).pop(null); // closed by status, no action
+      if (c != null && c.mounted) {
+        Navigator.of(c).pop(null);
+      } else {
+        _busyCancelled = true;
+      }
     }
   }
 
@@ -74,6 +106,12 @@ class _SessionListenerState extends State<SessionListener> {
       barrierDismissible: false,
       builder: (dc) {
         _dialogContext = dc;
+        if (_busyCancelled) {
+          _busyCancelled = false;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (dc.mounted) Navigator.of(dc).pop(null);
+          });
+        }
         return AlertDialog(
           content: Text(busyMessage(holder)),
           actions: [
@@ -90,6 +128,8 @@ class _SessionListenerState extends State<SessionListener> {
       },
     );
     _dialogContext = null;
+    _busyShowing = false;
+    _busyCancelled = false;
     if (answer == true) {
       widget.session.takeover();
     } else if (answer == false) {

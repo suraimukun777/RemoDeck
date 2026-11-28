@@ -23,6 +23,7 @@ const kCancel = 'キャンセル';
 const kConnecting = '接続しています…';
 const kReconnecting = '再接続しています…';
 const kStop = '中止';
+const kClose = '閉じる';
 const kSwitch = '切り替える';
 const kStopSwitch = 'やめる';
 const kConnect = '接続';

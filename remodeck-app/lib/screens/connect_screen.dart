@@ -8,10 +8,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/discovery_service.dart';
 import '../services/paired_mac_store.dart';
 import '../services/remote_session.dart';
+import '../services/session_supervisor.dart' show kLocalNetworkExplainedKey;
 import 'pairing_screen.dart';
 import 'strings_tmp.dart';
 
-const kLocalNetworkExplainedKey = 'local_network_explained';
 
 Future<void> _launchUrl(String url) async {
   await launchUrl(Uri.parse(url));
