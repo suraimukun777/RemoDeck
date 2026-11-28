@@ -1,8 +1,10 @@
 import SwiftUI
 import Darwin
+import RemoDeckCore
 
 enum LocalAddress {
-    /// First non-loopback IPv4 of an up interface; en0 preferred.
+    /// Best IPv4 for the pairing QR (PairingAddress: private address on Wi-Fi/Ethernet; never VPN,
+    /// bridge or link-local).
     static func ipv4() -> String? {
         var head: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&head) == 0, let first = head else { return nil }
@@ -18,7 +20,7 @@ enum LocalAddress {
                 found.append((String(cString: i.ifa_name), String(cString: buf)))
             }
         }
-        return (found.first { $0.name == "en0" } ?? found.first)?.ip
+        return PairingAddress.best(found)
     }
 }
 

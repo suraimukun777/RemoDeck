@@ -25,10 +25,13 @@ final class WebSocketServer {
     private var running = false
     private var connections: [UUID: ConnectionAdapter] = [:]
     private var timer: DispatchSourceTimer?
-    // Clipboard sync: only while a device is ACTIVE. Server queue only.
+    // Clipboard sync: only while a device is ACTIVE. These fields are server-queue only; NSPasteboard itself
+    // is touched on the main thread only (read in pollClipboard, written in writeClipboard).
     private let clipboard = ClipboardSync()
     private var activeId: UUID?
-    private var lastChangeCount = NSPasteboard.general.changeCount
+    /// Pasteboard changeCount already consumed; nil until the baseline is read after a device connects.
+    private var lastChangeCount: Int?
+    private var pollInFlight = false
     private var wakeObserver: NSObjectProtocol?
 
     @MainActor
@@ -237,15 +240,31 @@ final class WebSocketServer {
     }
 
     /// Mac to iPhone. Plain text only; over-size text is skipped (never truncated); contents are never logged.
+    /// Reads the pasteboard on main, then hops back to the server queue for the session work.
     private func pollClipboard() {
-        guard let id = activeId, let adapter = connections[id] else { return }
-        let pb = NSPasteboard.general
-        let count = pb.changeCount
-        guard count != lastChangeCount else { return }
+        guard let id = activeId, connections[id] != nil, let since = lastChangeCount, !pollInFlight else { return }
+        pollInFlight = true
+        DispatchQueue.main.async { [weak self] in
+            let pb = NSPasteboard.general
+            let count = pb.changeCount
+            var snapshot: (types: [String], text: String?)?
+            if count != since, AppModel.sendClipboardEnabled {
+                let types = (pb.types ?? []).map(\.rawValue)
+                // Concealed/transient items are never read.
+                snapshot = (types, ClipboardSync.shouldSync(types: types) ? pb.string(forType: .string) : nil)
+            }
+            self?.queue.async { self?.clipboardPolled(id: id, since: since, count: count, snapshot: snapshot) }
+        }
+    }
+
+    /// Server queue. `snapshot` is nil when sync is off (the change is still consumed).
+    private func clipboardPolled(id: UUID, since: Int, count: Int, snapshot: (types: [String], text: String?)?) {
+        pollInFlight = false
+        // A different device connected (or the baseline was reset) while main was reading: discard.
+        guard activeId == id, lastChangeCount == since, let adapter = connections[id], count != since else { return }
         lastChangeCount = count   // consumed even when sync is off: turning it on never sends old copies
-        guard AppModel.sendClipboardEnabled else { clipboard.changeSkipped(); return }
-        let types = (pb.types ?? []).map(\.rawValue)
-        guard ClipboardSync.shouldSync(types: types), let text = pb.string(forType: .string) else {
+        guard let snapshot else { clipboard.changeSkipped(); return }
+        guard ClipboardSync.shouldSync(types: snapshot.types), let text = snapshot.text else {
             clipboard.changeSkipped()   // consumed, never sent
             return
         }
@@ -258,14 +277,29 @@ final class WebSocketServer {
         execute(adapter.session.sendClipboard(toSend), for: adapter)
     }
 
-    /// iPhone to Mac, from the ACTIVE session only.
+    /// iPhone to Mac, from the ACTIVE session only. The echo marker is set here (server queue) before the
+    /// main-thread write, so the poll that sees the change recognises it as our own.
     private func writeClipboard(_ text: String, from adapter: ConnectionAdapter) {
         guard adapter.id == activeId else { return }
-        let pb = NSPasteboard.general
-        pb.clearContents()
-        pb.setString(clipboard.remoteReceived(text: text), forType: .string)
-        // lastChangeCount is deliberately not updated: the poll sees this change and
-        // ClipboardSync recognises it as our own write.
+        let value = clipboard.remoteReceived(text: text)
+        DispatchQueue.main.async {
+            let pb = NSPasteboard.general
+            pb.clearContents()
+            pb.setString(value, forType: .string)
+        }
+    }
+
+    /// Server queue: after a device connects, read the current changeCount on main as the baseline, so
+    /// what was copied before connecting is not sent.
+    private func resetClipboardBaseline(for id: UUID) {
+        lastChangeCount = nil
+        DispatchQueue.main.async { [weak self] in
+            let count = NSPasteboard.general.changeCount
+            self?.queue.async {
+                guard let self, self.activeId == id, self.lastChangeCount == nil else { return }
+                self.lastChangeCount = count
+            }
+        }
     }
 
     private func execute(_ out: [Outbound], for adapter: ConnectionAdapter) {
@@ -294,7 +328,7 @@ final class WebSocketServer {
                 NSLog("RemoDeck: device connected: %@", name)
                 activeId = adapter.id
                 clipboard.reset()
-                lastChangeCount = NSPasteboard.general.changeCount   // what was copied before connecting is not sent
+                resetClipboardBaseline(for: adapter.id)
                 onMain { $0.connectedDevice = name }
             case .deviceDisconnected:
                 // Every end of an ACTIVE session (close, revoke, protocol error) reports this.
