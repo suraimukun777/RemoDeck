@@ -61,7 +61,7 @@
 		<string>_remodeck._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>RemoDeck needs local network access to connect to your PC server.</string>
+	<string>同じ Wi-Fi にある PC を見つけて接続するために使います</string>
 	<key>GADApplicationIdentifier</key>
 	<string>ca-app-pub-2763721533442169~4966603447</string>
 	<key>SKAdNetworkItems</key>
