@@ -90,4 +90,28 @@ void main() {
     expect(sent.last.type, 'mouse_up');
     await tester.pump(const Duration(milliseconds: 500));
   });
+
+  testWidgets('onTapOverride replaces the click for a plain tap', (t) async {
+    final sent = <RemoDeckMessage>[];
+    var overrides = 0;
+    await t.pumpWidget(harness(Scaffold(
+      body: Trackpad(onMessage: sent.add, onTapOverride: () => overrides++),
+    )));
+    await t.tapAt(const Offset(150, 200));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(overrides, 1);
+    expect(sent.where((m) => m.type == 'mouse_click'), isEmpty);
+    // L/R buttons still click.
+    await t.tap(find.byKey(const Key('btn_left_click')));
+    await t.pump();
+    expect(sent.where((m) => m.type == 'mouse_click'), hasLength(1));
+  });
+
+  testWidgets('without onTapOverride a tap clicks', (t) async {
+    final sent = <RemoDeckMessage>[];
+    await t.pumpWidget(harness(Scaffold(body: Trackpad(onMessage: sent.add))));
+    await t.tapAt(const Offset(150, 200));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(sent.where((m) => m.type == 'mouse_click'), hasLength(1));
+  });
 }

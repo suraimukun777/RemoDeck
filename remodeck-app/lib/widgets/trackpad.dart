@@ -15,11 +15,17 @@ class Trackpad extends StatefulWidget {
   /// True while at least one finger is on the touch area.
   final ValueNotifier<bool>? touching;
 
+  /// When non-null, a plain tap on the touch area calls this INSTEAD of
+  /// sending a left click (e.g. "tap to dismiss the keyboard"). Movement,
+  /// scroll, double-tap-drag and the L/R buttons are unaffected.
+  final VoidCallback? onTapOverride;
+
   const Trackpad({
     super.key,
     required this.onMessage,
     this.sensitivity,
     this.touching,
+    this.onTapOverride,
   });
 
   @override
@@ -50,6 +56,12 @@ class _TrackpadState extends State<Trackpad> {
   double _pointerMovedDistance = 0;
   static const _holdDuration = Duration(milliseconds: 300);
   static const _holdMoveThreshold = 8.0; // cancel hold if moved too much
+
+  // Recorded at pointer-up (before the gesture state is reset): was the
+  // finished gesture one finger that barely moved? The tap recognizer's own
+  // slop (~18px) is too lenient to tell a tap from a cursor nudge.
+  bool _lastGestureWasPlainTap = false;
+  static const _plainTapMaxMovement = 4.0;
 
 
   @override
@@ -210,6 +222,8 @@ class _TrackpadState extends State<Trackpad> {
     }
     _pointerPositions.remove(e.pointer);
     if (_pointerPositions.isEmpty) {
+      _lastGestureWasPlainTap = _maxPointersInGesture == 1 &&
+          _pointerMovedDistance < _plainTapMaxMovement;
       _resetGesture();
       widget.touching?.value = false;
     }
@@ -264,7 +278,18 @@ class _TrackpadState extends State<Trackpad> {
         // Tap → left click
         onTap: () {
           Haptics.light();
-          _sendClick('left');
+          final override = widget.onTapOverride;
+          if (override != null) {
+            // A nudge or multi-finger touch is not a "plain tap": it stays
+            // a normal click, so the override never swallows real input.
+            if (_lastGestureWasPlainTap) {
+              override();
+            } else {
+              _sendClick('left');
+            }
+          } else {
+            _sendClick('left');
+          }
         },
         onDoubleTap: _sendDoubleClick,
         child: Container(

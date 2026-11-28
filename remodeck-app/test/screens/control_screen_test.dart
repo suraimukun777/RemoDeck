@@ -270,4 +270,44 @@ void main() {
     expect(find.text('Shortcuts'), findsOneWidget);
     expect(find.text('Clipboard'), findsOneWidget);
   });
+
+  testWidgets('tap on trackpad closes the keyboard without clicking', (t) async {
+    await pump(t);
+    await t.tap(find.byKey(const Key('action_keyboard')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('live_input')), findsOneWidget);
+    session.sent.clear();
+    await t.tapAt(const Offset(150, 150));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const Key('live_input')), findsNothing);
+    expect(session.sent.where((m) => m['type'] == 'mouse_click'), isEmpty);
+  });
+
+  testWidgets('tap on trackpad clicks when keyboard is closed', (t) async {
+    await pump(t);
+    await t.tapAt(const Offset(150, 150));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(session.sent.where((m) => m['type'] == 'mouse_click'), hasLength(1));
+  });
+
+  testWidgets('moving and L/R buttons still work with keyboard open', (t) async {
+    await pump(t);
+    await t.tap(find.byKey(const Key('action_keyboard')));
+    await t.pumpAndSettle();
+    await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 40)));
+    final g = await t.startGesture(const Offset(150, 150));
+    await t.pump(const Duration(milliseconds: 30));
+    await g.moveBy(const Offset(10, 0));
+    await t.pump(const Duration(milliseconds: 30));
+    await g.up();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(session.sent.any((m) => m['type'] == 'mouse_move'), isTrue);
+    expect(find.byKey(const Key('live_input')), findsOneWidget);
+    session.sent.clear();
+    await t.tap(find.byKey(const Key('btn_left_click')));
+    await t.pump();
+    expect(session.sent.single['type'], 'mouse_click');
+    expect(find.byKey(const Key('live_input')), findsOneWidget);
+  });
 }

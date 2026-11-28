@@ -112,6 +112,9 @@ class _ControlScreenState extends State<ControlScreen> {
                   onMessage: _send,
                   sensitivity: widget.settings.sensitivity,
                   touching: widget.trackpadTouching,
+                  onTapOverride: _keyboardOpen
+                      ? () => setState(() => _keyboardOpen = false)
+                      : null,
                 ),
               ),
             ),
