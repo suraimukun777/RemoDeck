@@ -13,7 +13,8 @@ final class AppModel: ObservableObject {
     @Published var serverStatus: ServerStatus = .starting
     @Published var connectedDevice: String?
     @Published var accessibilityGranted: Bool
-    @Published var updateAvailable: String?   // Task 10 sets this; the menu item is hidden while nil
+    @Published var updateAvailable: String?   // newer version number; the menu item is hidden while nil
+    var updateURL: URL?                        // https download page from version.json
     @Published var macId: String?
     @Published var loginItemEnabled = false
     @Published var loginItemError: String?

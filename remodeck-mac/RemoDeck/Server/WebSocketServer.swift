@@ -25,6 +25,10 @@ final class WebSocketServer {
     private var running = false
     private var connections: [UUID: ConnectionAdapter] = [:]
     private var timer: DispatchSourceTimer?
+    // Clipboard sync: only while a device is ACTIVE. Server queue only.
+    private let clipboard = ClipboardSync()
+    private var activeId: UUID?
+    private var lastChangeCount = NSPasteboard.general.changeCount
     private var wakeObserver: NSObjectProtocol?
 
     @MainActor
@@ -211,6 +215,34 @@ final class WebSocketServer {
             if let c = connections[id] { c.cancel() } else { limiter.closed(id: id) }
         }
         for c in Array(connections.values) { execute(c.session.tick(), for: c) }
+        pollClipboard()
+    }
+
+    /// Mac to iPhone. Plain text only; over-size text is skipped (never truncated); contents are never logged.
+    private func pollClipboard() {
+        guard let id = activeId, let adapter = connections[id] else { return }
+        let pb = NSPasteboard.general
+        let count = pb.changeCount
+        guard count != lastChangeCount else { return }
+        lastChangeCount = count
+        guard let text = pb.string(forType: .string) else { return }
+        guard let toSend = clipboard.localChanged(text: text) else {
+            #if DEBUG
+            if !ClipboardSync.fits(text) { NSLog("RemoDeck: clipboard too large to sync (%d chars)", text.count) }
+            #endif
+            return
+        }
+        execute(adapter.session.sendClipboard(toSend), for: adapter)
+    }
+
+    /// iPhone to Mac, from the ACTIVE session only.
+    private func writeClipboard(_ text: String, from adapter: ConnectionAdapter) {
+        guard adapter.id == activeId else { return }
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(clipboard.remoteReceived(text: text), forType: .string)
+        // lastChangeCount is deliberately not updated: the poll sees this change and
+        // ClipboardSync recognises it as our own write.
     }
 
     private func execute(_ out: [Outbound], for adapter: ConnectionAdapter) {
@@ -237,18 +269,22 @@ final class WebSocketServer {
                 injector.perform(commands)
             case .deviceConnected(let name):
                 NSLog("RemoDeck: device connected: %@", name)
+                activeId = adapter.id
+                clipboard.reset()
+                lastChangeCount = NSPasteboard.general.changeCount   // what was copied before connecting is not sent
                 onMain { $0.connectedDevice = name }
             case .deviceDisconnected:
                 // Every end of an ACTIVE session (close, revoke, protocol error) reports this.
                 injector.releaseAll()
+                if activeId == adapter.id { activeId = nil }
                 NSLog("RemoDeck: device disconnected")
                 onMain { $0.connectedDevice = nil }
             case .kickSession(let id):
                 // Takeover ends the old ACTIVE session without .deviceDisconnected.
                 injector.releaseAll()
                 if let other = connections[id] { execute(other.session.takenOver(), for: other) }
-            case .clipboardFromPhone:
-                NSLog("RemoDeck: clipboard from phone, not handled yet")   // never log the contents
+            case .clipboardFromPhone(let text):
+                writeClipboard(text, from: adapter)   // never log the contents
             case .pairingStoreFailed:
                 NSLog("RemoDeck: approved pairing could not be saved to the Keychain")
                 onMain { $0.alert = String(localized: "Could not save pairing. Please try again.") }

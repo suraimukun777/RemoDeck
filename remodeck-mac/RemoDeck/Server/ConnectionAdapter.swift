@@ -12,6 +12,8 @@ final class ConnectionAdapter {
     private let onEvent: (ConnectionAdapter, Inbound) -> Void
     private var closing = false
     private var reportedClosed = false
+    /// A peer that stops reading must not make us queue without bound: over the cap the connection is dropped.
+    private var backlog = SendBacklog()
 
     var id: UUID { session.id }
 
@@ -84,7 +86,14 @@ final class ConnectionAdapter {
         guard !closing, !reportedClosed else { return }
         let ctx = NWConnection.ContentContext(identifier: "msg",
                                               metadata: [NWProtocolWebSocket.Metadata(opcode: opcode)])
-        connection.send(content: data, contentContext: ctx, isComplete: true, completion: .idempotent)
+        let size = data.count
+        guard backlog.reserve(size) else {
+            NSLog("RemoDeck: send backlog exceeded, dropping connection %@", id.uuidString)
+            cancel()
+            return
+        }
+        connection.send(content: data, contentContext: ctx, isComplete: true,
+                        completion: .contentProcessed { [weak self] _ in self?.backlog.completed(size) })
     }
 
     /// Graceful close: queued frames go out, then a WebSocket close frame, then the socket is cancelled.

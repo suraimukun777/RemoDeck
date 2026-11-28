@@ -26,9 +26,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var server: WebSocketServer?
     private let permission = PermissionMonitor(check: AccessibilityPermission.isGranted)
     private var permissionTimer: Timer?
+    private var updateChecker: UpdateChecker?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         startPermissionMonitor()
+        let checker = UpdateChecker(model: model)
+        updateChecker = checker
+        checker.start()
         model.enableLoginItemOnFirstLaunch()
         WindowCoordinator.shared.showOnboardingIfFirstLaunch(model: model)
         guard model.trustLoaded else { return }   // status already .failed
@@ -65,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         permissionTimer?.invalidate()
+        updateChecker?.stop()
         server?.stop()
     }
 

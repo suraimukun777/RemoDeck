@@ -5,6 +5,9 @@
 //   rdclient type <host:port> <text>             [--takeover]
 //   rdclient key  <host:port> <key> [<key>...]   [--takeover]   (one key → key_press, several → key_combo)
 //   rdclient media <host:port> <action>          [--takeover]   (play_pause, next, previous, volume_up, volume_down, mute)
+//   rdclient listen <host:port> [seconds]        [--takeover]   (prints received clipboard_sync LENGTHS, never contents)
+//   (listen: set RDCLIENT_SEND=text to send a clipboard_sync first, to check there is no echo)
+//   rdclient clip <host:port> <text>             [--takeover]   (sends clipboard_sync to the Mac)
 //
 // State (own static key + pinned Macs) lives in ~/.rdclient.json.
 import Foundation
@@ -264,6 +267,30 @@ func control(_ addr: String, _ message: ControlMessage, takeover: Bool) throws {
     }
 }
 
+func listen(_ addr: String, seconds: Double, takeover: Bool) throws {
+    let config = try Config.load()
+    let (host, port) = try parseAddress(addr)
+    let s = try PhoneSession(host: host, port: port, mode: .resume, name: config.name,
+                             staticKey: try config.privateKey(), pinned: config.macs)
+    try s.awaitConnected(takeover: takeover, timeout: 10)
+    if let t = ProcessInfo.processInfo.environment["RDCLIENT_SEND"] { try s.send(.clipboardSync(t)); print("sent clipboard_sync: \(t.utf8.count) bytes") }
+    print("listening for \(Int(seconds))s")
+    fflush(stdout)
+    let end = Date().addingTimeInterval(seconds)
+    while Date() < end {
+        do {
+            if case .clipboardSync(let t) = try s.receive(timeout: max(0.1, end.timeIntervalSinceNow)) {
+                print("clipboard_sync received: \(t.utf8.count) bytes")   // lengths only
+                fflush(stdout)
+            }
+        } catch let e as Failure where e.description == "timeout" {
+            // receive() closes the socket on timeout: the listen window is over.
+            break
+        }
+    }
+    print("done"); s.ws.close()
+}
+
 func usage() -> Never {
     FileHandle.standardError.write(Data("""
     usage:
@@ -272,6 +299,8 @@ func usage() -> Never {
       rdclient type <host:port> <text> [--takeover]
       rdclient key  <host:port> <key> [<key>...] [--takeover]
       rdclient media <host:port> <play_pause|next|previous|volume_up|volume_down|mute> [--takeover]
+      rdclient listen <host:port> [seconds] [--takeover]
+      rdclient clip <host:port> <text> [--takeover]
 
     """.utf8))
     exit(2)
@@ -306,6 +335,11 @@ do {
     case "media":
         guard args.count == 3, let action = MediaAction(rawValue: args[2]) else { usage() }
         try control(addr, .media(action), takeover: takeover)
+    case "listen":
+        try listen(addr, seconds: args.count > 2 ? (Double(args[2]) ?? 10) : 10, takeover: takeover)
+    case "clip":
+        guard args.count == 3 else { usage() }
+        try control(addr, .clipboardSync(args[2]), takeover: takeover)
     default:
         usage()
     }

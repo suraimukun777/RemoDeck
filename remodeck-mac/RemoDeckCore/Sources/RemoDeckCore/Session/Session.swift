@@ -302,6 +302,17 @@ public final class Session {
         }
     }
 
+    // MARK: - Clipboard to the phone
+
+    /// Mac clipboard text for the ACTIVE device only. Over-size text is skipped (never truncated, and
+    /// never closes the connection); nothing is sent in any other state.
+    public func sendClipboard(_ text: String) -> [Outbound] {
+        guard case .active = state, ClipboardSync.fits(text) else { return [] }
+        var out: [Outbound] = []
+        send(.clipboardSync(text), into: &out)
+        return out
+    }
+
     // MARK: - Closing
 
     private func transportClosed() -> [Outbound] {

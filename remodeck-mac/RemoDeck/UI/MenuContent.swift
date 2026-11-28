@@ -28,7 +28,9 @@ struct MenuContent: View {
             set: { model.setLoginItem($0) }))
         if let err = model.loginItemError { Text("⚠︎ " + truncatedName(err, max: 40)) }
         if model.updateAvailable != nil {
-            Button(String(localized: "Update available")) { }   // Task 10 wires the action
+            Button(String(localized: "Update available")) {
+                if let url = model.updateURL, url.scheme == "https" { NSWorkspace.shared.open(url) }
+            }
         }
         Divider()
         Button(String(localized: "Quit")) { NSApp.terminate(nil) }.keyboardShortcut("q")

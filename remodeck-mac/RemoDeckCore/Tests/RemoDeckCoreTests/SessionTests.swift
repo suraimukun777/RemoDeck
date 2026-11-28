@@ -104,6 +104,18 @@ final class SessionTests: XCTestCase {
         return s
     }
 
+    func test_sendClipboardOnlyWhenActiveAndFits() throws {
+        let p = FakePhone(mode: .resume); try pairDevice(p)
+        let s = makeSession()
+        XCTAssertEqual(s.sendClipboard("x"), [], "not active yet")
+        try handshake(s, p)
+        _ = try p.open(binaries(s.receive(p.confirm()))[0])   // connected
+        let out = s.sendClipboard("hello")
+        XCTAssertEqual(try p.open(binaries(out)[0]), .clipboardSync("hello"))
+        XCTAssertEqual(s.sendClipboard(String(repeating: "x", count: 70_000)), [], "over-size is skipped, not truncated")
+        XCTAssertEqual(try p.open(binaries(s.sendClipboard("again"))[0]), .clipboardSync("again"), "still usable")
+    }
+
     // MARK: pairing
 
     func test_pairApprovedThenConnected() throws {
