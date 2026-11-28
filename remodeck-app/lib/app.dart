@@ -35,6 +35,8 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
   late final RemoteSession _session;
   StreamSubscription<SessionStatus>? _sessionSub;
   late final DiscoveryService _discovery;
+  StreamSubscription<List<DiscoveredMac>>? _macSub;
+  MacEndpoint? _lastAt;
   late final SettingsStore _settingsStore;
   late final ProService _proService;
   PurchaseService? _purchaseService;
@@ -112,7 +114,32 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
 
     _sessionSub = _session.status.listen(_onSessionStatus);
     WidgetsBinding.instance.addObserver(this);
+    _macSub = _discovery.macs.listen(_onDiscovered);
     _launchResume();
+  }
+
+  /// A Mac that restarted may be advertised on a new address/port: while we
+  /// are reconnecting to it, follow the discovered endpoint.
+  Future<void> _onDiscovered(List<DiscoveredMac> macs) async {
+    final cur = _session.current;
+    if (cur.state != SessionState.reconnecting || cur.macId == null) return;
+    final e =
+        macs.where((m) => m.endpoint.id == cur.macId).firstOrNull?.endpoint;
+    if (e == null) return;
+    try {
+      final mac = await _pairedMacs.byId(cur.macId!);
+      if (mac == null || !mounted) return;
+      final last = _lastAt;
+      final known =
+          last != null
+              ? (last.host == e.host && last.port == e.port)
+              : (mac.lastHost == e.host && mac.lastPort == e.port);
+      if (known || _session.current.state != SessionState.reconnecting) return;
+      _lastAt = e;
+      _session.resume(mac, e);
+    } on FormatException {
+      return;
+    }
   }
 
   bool get _explained =>
@@ -163,6 +190,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
       }
       if (at == null || !mounted) return;
       if (_session.current.state == SessionState.idle) {
+        _lastAt = at;
         _session.resume(mac, at);
       }
     } catch (e) {
@@ -236,6 +264,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _macSub?.cancel();
     _discovery.dispose();
     _timerSub?.cancel();
     _adService?.dispose();
