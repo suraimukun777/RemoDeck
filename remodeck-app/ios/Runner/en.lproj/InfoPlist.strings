@@ -1,0 +1,3 @@
+/* English InfoPlist overrides (base Info.plist is Japanese). */
+"NSLocalNetworkUsageDescription" = "Used to find and connect to the PC on the same Wi-Fi.";
+"NSCameraUsageDescription" = "Used to scan the QR code shown by the PC app to connect.";
