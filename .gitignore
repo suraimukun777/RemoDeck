@@ -1,0 +1,17 @@
+.DS_Store
+.superpowers/
+.dev.vars
+*.p8
+*.p12
+.claude/settings.local.json
+remodeck-app/build/
+remodeck-app/.dart_tool/
+remodeck-app/ios/Pods/
+remodeck-server/.venv/
+remodeck-server/build/
+remodeck-server/dist/
+**/__pycache__/
+remodeck-mac/build/
+remodeck-mac/*.xcodeproj/
+remodeck-mac/RemoDeckCore/.build/
+dist/

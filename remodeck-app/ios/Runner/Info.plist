@@ -45,6 +45,8 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>RemoDeck needs camera access to scan QR codes for connecting to your PC.</string>
 	<key>NSAppTransportSecurity</key>
@@ -62,5 +64,12 @@
 	<string>RemoDeck needs local network access to connect to your PC server.</string>
 	<key>GADApplicationIdentifier</key>
 	<string>ca-app-pub-2763721533442169~4966603447</string>
+	<key>SKAdNetworkItems</key>
+	<array>
+		<dict>
+			<key>SKAdNetworkIdentifier</key>
+			<string>cstr6suwn9.skadnetwork</string>
+		</dict>
+	</array>
 </dict>
 </plist>

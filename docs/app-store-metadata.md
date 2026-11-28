@@ -82,7 +82,7 @@ The server is a lightweight Python app distributed as a single executable. No cl
 Free:
 - Trackpad, keyboard, clipboard sync
 - QR code + PIN connection
-- Unlimited use
+- Free to use (a short ad every 15 minutes)
 
 RemoDeck Pro (one-time purchase):
 - Ad-free experience
@@ -161,7 +161,7 @@ iPhoneをPCのリモコンに変えるアプリです。Wi-Fi経由で精密な�
 無料版：
 - トラックパッド・キーボード・クリップボード同期
 - QRコード + PIN接続
-- 時間制限なし
+- 無料で利用可能（15分ごとに短い広告）
 
 RemoDeck Pro（買い切り）：
 - 広告なし

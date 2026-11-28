@@ -34,7 +34,9 @@ class _RemoDeckAppState extends State<RemoDeckApp> {
 
   bool _isConnected = false;
   bool _showingPinDialog = false;
-  bool _shownLaunchAd = false;
+  bool _usageTimerStarted = false;
+  bool _usageGateShowing = false;
+  bool _awaitingGatePurchase = false;
 
   // Design tokens
   static const _background = Color(0xFF0F1117);
@@ -60,11 +62,17 @@ class _RemoDeckAppState extends State<RemoDeckApp> {
               SnackBar(content: Text(status)),
             );
             if (_proService.isPro) {
+              _awaitingGatePurchase = false;
               _adService?.dispose();
               _adService = null;
               _timerSub?.cancel();
               _timerSub = null;
               setState(() {});
+            } else if (_awaitingGatePurchase && status != 'Processing...') {
+              // Purchase from the usage gate was canceled or failed —
+              // show the gate again so the limit can't be bypassed.
+              _awaitingGatePurchase = false;
+              _showUsageTimerDialog();
             }
           }
         });
@@ -95,10 +103,9 @@ class _RemoDeckAppState extends State<RemoDeckApp> {
     _wsService.statusStream.listen((status) {
       if (status == ConnectionStatus.connected && !_isConnected) {
         setState(() => _isConnected = true);
-        // Show interstitial ad on first connection (non-Pro only)
-        if (!_proService.isPro && !_shownLaunchAd) {
-          _shownLaunchAd = true;
-          _adService?.showInterstitial();
+        // Start the 15-minute usage timer on first connection (non-Pro only)
+        if (!_proService.isPro && !_usageTimerStarted) {
+          _usageTimerStarted = true;
           _adService?.startUsageTimer();
         }
       } else if (status == ConnectionStatus.disconnected && _isConnected) {
@@ -162,24 +169,35 @@ class _RemoDeckAppState extends State<RemoDeckApp> {
 
   final navigatorKey = GlobalKey<NavigatorState>();
 
+  /// Every 15 minutes (free tier): watch a short ad or upgrade to Pro.
   void _showUsageTimerDialog() {
+    if (_proService.isPro || _usageGateShowing) return;
     final context = navigatorKey.currentContext;
     if (context == null) return;
+    _usageGateShowing = true;
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) => UsageTimerDialog(
-        onWatchAd: () async {
-          Navigator.of(context).pop();
-          final watched = await _adService?.showRewarded() ?? true;
-          if (watched) {
-            _adService?.resetUsageTimer();
-          }
-        },
-        onUpgradePro: () {
-          Navigator.of(context).pop();
-          _purchaseService?.buyPro();
-        },
+      builder: (dialogContext) => PopScope(
+        canPop: false,
+        child: UsageTimerDialog(
+          onWatchAd: () async {
+            Navigator.of(dialogContext).pop();
+            _usageGateShowing = false;
+            await _adService?.showInterstitial();
+            _adService?.startUsageTimer();
+          },
+          onUpgradePro: () {
+            Navigator.of(dialogContext).pop();
+            _usageGateShowing = false;
+            if (_purchaseService == null) {
+              _showUsageTimerDialog();
+              return;
+            }
+            _awaitingGatePurchase = true;
+            _purchaseService!.buyPro();
+          },
+        ),
       ),
     );
   }

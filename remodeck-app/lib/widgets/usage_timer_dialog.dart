@@ -25,7 +25,7 @@ class UsageTimerDialog extends StatelessWidget {
           Icon(Icons.timer, size: 48, color: Color(0xFF3B82F6)),
           SizedBox(height: 16),
           Text(
-            'Watch a short video to continue using RemoDeck for another 15 minutes.',
+            'Watch a short ad to keep using RemoDeck for another 15 minutes, or upgrade to Pro to remove ads forever.',
             style: TextStyle(color: Color(0xFF64748B), fontSize: 14),
             textAlign: TextAlign.center,
           ),
@@ -37,8 +37,8 @@ class UsageTimerDialog extends StatelessWidget {
           children: [
             ElevatedButton.icon(
               onPressed: onWatchAd,
-              icon: const Icon(Icons.play_circle_outline),
-              label: const Text('Watch Ad (+15 min)'),
+              icon: const Icon(Icons.ad_units),
+              label: const Text('Watch Short Ad (+15 min)'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF3B82F6),
                 foregroundColor: Colors.white,

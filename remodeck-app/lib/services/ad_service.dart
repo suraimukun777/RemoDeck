@@ -1,19 +1,29 @@
 import 'dart:async';
 import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
+/// Free-tier ads: every [usageDuration] the user chooses between watching a
+/// short full-screen (interstitial) ad or upgrading to Pro.
+///
+/// Interstitials are static images or videos skippable after ~5 seconds —
+/// unlike rewarded ads (15–30s, unskippable). To serve static images only,
+/// uncheck "Video" in the ad unit's settings in the AdMob console.
 class AdService {
   InterstitialAd? _interstitialAd;
-  RewardedAd? _rewardedAd;
+  bool _isLoading = false;
 
-  // Platform-specific ad unit IDs
-  static String get _interstitialAdUnitId => Platform.isIOS
-      ? 'ca-app-pub-2763721533442169/8098161689'
-      : 'ca-app-pub-2763721533442169/8906577400';
-
-  static String get _rewardedAdUnitId => Platform.isIOS
-      ? 'ca-app-pub-2763721533442169/6014923829'
-      : 'ca-app-pub-2763721533442169/6280414068';
+  // Google's official test IDs in debug builds (never click real ads in dev).
+  static String get _interstitialAdUnitId {
+    if (kDebugMode) {
+      return Platform.isIOS
+          ? 'ca-app-pub-3940256099942544/4411468910'
+          : 'ca-app-pub-3940256099942544/1033173712';
+    }
+    return Platform.isIOS
+        ? 'ca-app-pub-2763721533442169/8098161689'
+        : 'ca-app-pub-2763721533442169/8906577400';
+  }
 
   Timer? _usageTimer;
   final _timerExpiredController = StreamController<void>.broadcast();
@@ -25,87 +35,62 @@ class AdService {
     try {
       await MobileAds.instance.initialize();
       _loadInterstitialAd();
-      _loadRewardedAd();
     } catch (e) {
-      // AdMob not configured yet — app still works without ads
+      // AdMob not configured — app still works without ads
     }
   }
 
   void _loadInterstitialAd() {
+    if (_isLoading || _interstitialAd != null) return;
+    _isLoading = true;
     InterstitialAd.load(
       adUnitId: _interstitialAdUnitId,
       request: const AdRequest(),
       adLoadCallback: InterstitialAdLoadCallback(
-        onAdLoaded: (ad) => _interstitialAd = ad,
-        onAdFailedToLoad: (error) => _interstitialAd = null,
+        onAdLoaded: (ad) {
+          _isLoading = false;
+          _interstitialAd = ad;
+        },
+        onAdFailedToLoad: (error) {
+          _isLoading = false;
+          _interstitialAd = null;
+        },
       ),
     );
   }
 
-  void _loadRewardedAd() {
-    RewardedAd.load(
-      adUnitId: _rewardedAdUnitId,
-      request: const AdRequest(),
-      rewardedAdLoadCallback: RewardedAdLoadCallback(
-        onAdLoaded: (ad) => _rewardedAd = ad,
-        onAdFailedToLoad: (error) => _rewardedAd = null,
-      ),
-    );
-  }
-
-  /// Show interstitial ad (app launch).
+  /// Shows the interstitial and completes when it is closed (or immediately
+  /// if no ad is available — users are never punished for network issues).
   Future<void> showInterstitial() async {
-    if (_interstitialAd != null) {
-      _interstitialAd!.fullScreenContentCallback = FullScreenContentCallback(
-        onAdDismissedFullScreenContent: (ad) {
-          ad.dispose();
-          _loadInterstitialAd();
-        },
-        onAdFailedToShowFullScreenContent: (ad, error) {
-          ad.dispose();
-          _loadInterstitialAd();
-        },
-      );
-      await _interstitialAd!.show();
-      _interstitialAd = null;
-    }
-  }
-
-  /// Show rewarded ad (15-min timer expired).
-  /// Returns true if user watched the ad, false if skipped/failed.
-  Future<bool> showRewarded() async {
-    if (_rewardedAd == null) {
-      // Ad not loaded, grant time anyway (don't punish for network issues)
-      _loadRewardedAd();
-      return true;
+    final ad = _interstitialAd;
+    _interstitialAd = null;
+    if (ad == null) {
+      _loadInterstitialAd();
+      return;
     }
 
-    final completer = Completer<bool>();
-
-    _rewardedAd!.fullScreenContentCallback = FullScreenContentCallback(
+    final completer = Completer<void>();
+    ad.fullScreenContentCallback = FullScreenContentCallback(
       onAdDismissedFullScreenContent: (ad) {
         ad.dispose();
-        _loadRewardedAd();
-        if (!completer.isCompleted) completer.complete(false);
+        _loadInterstitialAd();
+        if (!completer.isCompleted) completer.complete();
       },
       onAdFailedToShowFullScreenContent: (ad, error) {
         ad.dispose();
-        _loadRewardedAd();
-        if (!completer.isCompleted) completer.complete(false);
+        _loadInterstitialAd();
+        if (!completer.isCompleted) completer.complete();
       },
     );
-
-    await _rewardedAd!.show(
-      onUserEarnedReward: (ad, reward) {
-        if (!completer.isCompleted) completer.complete(true);
-      },
-    );
-    _rewardedAd = null;
-
+    try {
+      await ad.show();
+    } catch (_) {
+      if (!completer.isCompleted) completer.complete();
+    }
     return completer.future;
   }
 
-  /// Start the 15-minute usage timer.
+  /// Start (or restart) the 15-minute usage timer.
   void startUsageTimer() {
     _usageTimer?.cancel();
     _usageTimer = Timer(usageDuration, () {
@@ -113,15 +98,9 @@ class AdService {
     });
   }
 
-  /// Reset timer (after watching rewarded ad).
-  void resetUsageTimer() {
-    startUsageTimer();
-  }
-
   void dispose() {
     _usageTimer?.cancel();
     _interstitialAd?.dispose();
-    _rewardedAd?.dispose();
     _timerExpiredController.close();
   }
 }
