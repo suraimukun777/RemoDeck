@@ -79,5 +79,9 @@ String truncateDeviceName(String s) {
     out.writeCharCode(c);
     n += w;
   }
-  return out.toString().trimRight();
+  var r = out.toString().trimRight();
+  while (r.endsWith('\u200D')) {
+    r = r.substring(0, r.length - 1).trimRight();
+  }
+  return r;
 }

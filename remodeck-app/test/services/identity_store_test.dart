@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:remodeck/services/identity_store.dart';
 
 void main() {
+  raceTests();
   test('key is created once and reused', () async {
     final kv = MemorySecureKV();
     final a = await IdentityStore(kv).loadOrCreateKey();
@@ -60,5 +61,25 @@ void main() {
     final s = IdentityStore(MemorySecureKV());
     expect(() => s.setDisplayName(' \u200B '), throwsArgumentError);
     expect(() => s.setDisplayName('a' * 65), throwsArgumentError);
+  });
+}
+
+class _CountingKV extends MemorySecureKV {
+  int writes = 0;
+  @override
+  Future<void> write(String k, String v) async {
+    writes++;
+    await Future<void>.delayed(Duration.zero);
+    await super.write(k, v);
+  }
+}
+
+void raceTests() {
+  test('concurrent first loadOrCreateKey calls share one key and one write', () async {
+    final kv = _CountingKV();
+    final s = IdentityStore(kv);
+    final r = await Future.wait([s.loadOrCreateKey(), s.loadOrCreateKey()]);
+    expect((await r[0].extractPublicKey()).bytes, (await r[1].extractPublicKey()).bytes);
+    expect(kv.writes, 1);
   });
 }

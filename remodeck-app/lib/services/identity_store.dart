@@ -56,7 +56,20 @@ class IdentityStore {
 
   /// Loads the X25519 identity key, creating it only if absent. A corrupt
   /// stored value throws [StateError] and is never replaced.
-  Future<SimpleKeyPair> loadOrCreateKey() async {
+  ///
+  /// The in-flight call is cached per instance, so the app must use a single
+  /// shared [IdentityStore]. On error the cache is cleared so a later call can retry.
+  Future<SimpleKeyPair> loadOrCreateKey() {
+    final f = _keyFuture ??= _loadOrCreateKey();
+    f.then((_) {}, onError: (_) {
+      if (identical(_keyFuture, f)) _keyFuture = null;
+    });
+    return f;
+  }
+
+  Future<SimpleKeyPair>? _keyFuture;
+
+  Future<SimpleKeyPair> _loadOrCreateKey() async {
     final stored = await _kv.read(keyKey);
     final x = X25519();
     if (stored == null) {

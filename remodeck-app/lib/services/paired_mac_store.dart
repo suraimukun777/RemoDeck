@@ -2,6 +2,12 @@ import 'dart:convert';
 
 import 'identity_store.dart';
 
+List<int> _key(String b64) {
+  final k = base64.decode(b64);
+  if (k.length != 32) throw const FormatException('publicKey must be 32 bytes');
+  return k;
+}
+
 class PairedMac {
   const PairedMac({
     required this.id,
@@ -33,7 +39,7 @@ class PairedMac {
   factory PairedMac.fromJson(Map<String, dynamic> j) => PairedMac(
     id: j['id'] as String,
     name: j['name'] as String,
-    publicKey: base64.decode(j['publicKey'] as String),
+    publicKey: _key(j['publicKey'] as String),
     lastHost: j['lastHost'] as String?,
     lastPort: j['lastPort'] as int?,
     pairedAt: DateTime.parse(j['pairedAt'] as String),
@@ -74,7 +80,16 @@ class PairedMacStore {
   Future<void> _write(List<PairedMac> l) =>
       _kv.write(macsKey, jsonEncode([for (final m in l) m.toJson()]));
 
-  Future<void> save(PairedMac m) async {
+  Future<void> _tail = Future.value();
+
+  /// Serializes read-modify-write operations.
+  Future<T> _locked<T>(Future<T> Function() op) {
+    final r = _tail.then((_) => op());
+    _tail = r.then((_) {}, onError: (_) {});
+    return r;
+  }
+
+  Future<void> save(PairedMac m) => _locked(() async {
     final l = await all();
     final i = l.indexWhere((e) => e.id == m.id);
     if (i >= 0) {
@@ -83,14 +98,14 @@ class PairedMacStore {
       l.add(m);
     }
     await _write(l);
-  }
+  });
 
-  Future<void> remove(String id) async {
+  Future<void> remove(String id) => _locked(() async {
     final l = await all();
     l.removeWhere((e) => e.id == id);
     await _write(l);
     if (await lastUsedId() == id) await _kv.delete(lastUsedKey);
-  }
+  });
 
   Future<String?> lastUsedId() => _kv.read(lastUsedKey);
   Future<void> setLastUsed(String id) => _kv.write(lastUsedKey, id);

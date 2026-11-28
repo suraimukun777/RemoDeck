@@ -16,6 +16,7 @@ PairedMac mac(int seed, {String name = 'Mac', String? host, int? port}) {
 }
 
 void main() {
+  moreTests();
   test('save/byId/remove round trip and lastUsed', () async {
     final kv = MemorySecureKV();
     final s = PairedMacStore(kv);
@@ -56,5 +57,18 @@ void main() {
     await expectLater(s.all(), throwsA(isA<FormatException>()));
     await expectLater(s.save(mac(1)), throwsA(isA<FormatException>()));
     expect(await kv.read(PairedMacStore.macsKey), '{oops');
+  });
+}
+
+void moreTests() {
+  test('concurrent saves are not lost', () async {
+    final s = PairedMacStore(MemorySecureKV());
+    await Future.wait([for (var i = 1; i <= 5; i++) s.save(mac(i))]);
+    expect((await s.all()).length, 5);
+  });
+  test('fromJson rejects wrong-length key', () {
+    final j = mac(1).toJson();
+    j['publicKey'] = 'AAAA';
+    expect(() => PairedMac.fromJson(j), throwsFormatException);
   });
 }

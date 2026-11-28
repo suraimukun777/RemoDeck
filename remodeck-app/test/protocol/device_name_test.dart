@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:remodeck/protocol/device_name.dart';
 
 void main() {
+  zwjTests();
   test(
     'plain name unchanged',
     () => expect(sanitizeDeviceName('Alice iPhone'), 'Alice iPhone'),
@@ -29,5 +30,11 @@ void main() {
     final t = truncateDeviceName('a' * 63 + '😀');
     expect(t, 'a' * 63);
     expect(truncateDeviceName('😀' * 40).length, 64);
+  });
+}
+
+void zwjTests() {
+  test('truncate strips trailing ZWJ', () {
+    expect(truncateDeviceName('a' * 63 + '‍' + 'b'), 'a' * 63);
   });
 }
