@@ -124,3 +124,11 @@ No account or login is required.
 - [ ] Clipboard send iPhone → Mac
 - [ ] Light / dark / follow system
 - [ ] Ad choice every 15 min of connected use; Pro removes it
+
+## Export compliance (decided 2026-11-29)
+
+- The app encrypts the LAN link with standard algorithms (X25519, HKDF-SHA256, ChaCha20-Poly1305) from the pure-Dart `cryptography` package — not Apple's OS crypto.
+- Apple requires an encryption declaration + documentation only for proprietary crypto, or third-party standard crypto **distributed in France**. Owner chose option A: **France removed from availability**; build answer `usesNonExemptEncryption=false`; Info.plist `ITSAppUsesNonExemptEncryption=false`.
+- US EAR: mass-market 740.17(b)(1) — an annual self-classification report to BIS may be due (by Feb 1). Owner to file; Claude drafts on request.
+- Next version (option B): switch iOS to CryptoKit via `cryptography_flutter` (force channel policy for small frames; verify frame ordering), then re-add France.
+- Stray declaration 39e69d23-… (French store true, CREATED, no document) is unused.
