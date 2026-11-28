@@ -1,0 +1,58 @@
+{
+  "cases" : [
+    {
+      "commit" : "pGZxfbu0I72x6lDQqy++hK3x0AztnWOjqPX5AS4rnN8=",
+      "frames" : [
+
+      ],
+      "hello" : "{\"type\":\"hello\",\"v\":1,\"mode\":\"pair\",\"name\":\"iPhone 15 Pro\",\"commit\":\"pGZxfbu0I72x6lDQqy++hK3x0AztnWOjqPX5AS4rnN8=\"}",
+      "hello_ack" : "{\"type\":\"hello_ack\",\"v\":1,\"name\":\"MacBook Pro\",\"os\":\"macos\",\"id\":\"19bd195f8fa9ecb9\",\"s\":\"ew1H2TQn+DERYHgcfHM/2J+IlwrvSQ2KoO4ZpMuKGxQ=\",\"e\":\"/y7kVgHsG2cxDHeQQEWFrmlzMe7hwfjPJBlzHB//Pms=\"}",
+      "i2r_key" : "CrqYLTzjapmczqLah015k5dauSZ07gdVA7bAY+ZtWDo=",
+      "initiator_eph_priv" : "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=",
+      "initiator_eph_pub" : "D6poTtKIZ7l/Smot7l34zpdOdrcBjj8iocTPJnhXDyA=",
+      "initiator_static_priv" : "ERERERERERERERERERERERERERERERERERERERERERE=",
+      "initiator_static_pub" : "e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3PxM=",
+      "r2i_key" : "MHOhJdxmOGNfGVAXeHlo1ETIQQEDoAg976I7tVPpGQA=",
+      "responder_eph_priv" : "REREREREREREREREREREREREREREREREREREREREREQ=",
+      "responder_static_priv" : "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",
+      "sas" : "967236",
+      "th" : "Yof1pSfnyNNn07bnfoR9Ix8ff2jHn7mdVaOljFKCNms="
+    },
+    {
+      "commit" : "65B5tR9x+xt5dGovLjhc21jjAdgQKnL1z5AMa42BWFU=",
+      "frames" : [
+
+      ],
+      "hello" : "{\"type\":\"hello\",\"v\":1,\"mode\":\"resume\",\"name\":\"Hikaru's iPhone\",\"commit\":\"65B5tR9x+xt5dGovLjhc21jjAdgQKnL1z5AMa42BWFU=\"}",
+      "hello_ack" : "{\"type\":\"hello_ack\",\"v\":1,\"name\":\"Mac mini\",\"os\":\"macos\",\"id\":\"a1ec4ad5c6a287e1\",\"s\":\"HPV5q6RaELodHvBtkfyiqp7QoRUFFWUxVUBdCxjLmmc=\",\"e\":\"MNPIZaSPzrPWEYV3zy5fIo1v9phmJkdXeFslPLekgGo=\"}",
+      "i2r_key" : "GDASd23hRvn+WqyZUgciz4QswafXpYA6FSe6+mbDhF4=",
+      "initiator_eph_priv" : "ZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmY=",
+      "initiator_eph_pub" : "IZ5NgA2paNKl/LAJx4T0dGxxOO257khEtznoMLBc9CQ=",
+      "initiator_static_priv" : "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=",
+      "initiator_static_pub" : "OKtmS9hvd9fma92a4HkpE6lP2LM6EmACfktGwfSITGc=",
+      "r2i_key" : "n3YK0SWtGabS7xvjxF2+LRIhb0bKDyvd5pe0TTHtGbA=",
+      "responder_eph_priv" : "iIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg=",
+      "responder_static_priv" : "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3c=",
+      "sas" : "696593",
+      "th" : "lO/rBLxbLGv0FIEqCZYnFGqk5Fn/WHLHvMLAtiW/CmA="
+    },
+    {
+      "commit" : "b9WmwbNWOMXHGXxgR1aPwPmpZpuShsmDFqrTqG8zJQc=",
+      "frames" : [
+
+      ],
+      "hello" : "{\"type\":\"hello\",\"v\":1,\"mode\":\"pair\",\"name\":\"iPhone\",\"commit\":\"b9WmwbNWOMXHGXxgR1aPwPmpZpuShsmDFqrTqG8zJQc=\"}",
+      "hello_ack" : "{\"type\":\"hello_ack\",\"v\":1,\"name\":\"iMac\",\"os\":\"macos\",\"id\":\"5499e942d6e80f39\",\"s\":\"v9o3aPkn21Kf6fD27kukaeQyyTu2+7jtXQToftCkXXs=\",\"e\":\"xocTXx4RjG+F6u/qfkqED8H3NhTRajmysCZ0qwIswTE=\"}",
+      "i2r_key" : "HuUf8y1xG+cWc0g+hosfhi/BNb/F+AqUOkZOCrmsMdo=",
+      "initiator_eph_priv" : "srKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrI=",
+      "initiator_eph_pub" : "20glfhI3l2p0rYz+3KACE0CP6JrGJR8bkwJF8kK1wxo=",
+      "initiator_static_priv" : "oaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaE=",
+      "initiator_static_pub" : "wwb7DvK/i3+TutmBVfo32ux02wxMvtpsbx26nTZVglI=",
+      "r2i_key" : "/aO8KtgEGpaV+vI5MzgpaniAabLwy0emEpyhClVdIKs=",
+      "responder_eph_priv" : "1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NQ=",
+      "responder_static_priv" : "w8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8M=",
+      "sas" : "543670",
+      "th" : "M4uNwvC9X33cKLqv1CyNyF3N6uhUlh/N6fEotxA5B6Y="
+    }
+  ]
+}
