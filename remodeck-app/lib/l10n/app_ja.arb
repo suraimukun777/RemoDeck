@@ -120,5 +120,9 @@
   "usageGateTitle": "RemoDeck を続けて使う",
   "usageGateBody": "短い広告を見ると、さらに 15 分使えます。Pro にすると広告は表示されなくなります。",
   "usageGateWatchAd": "広告を見る（+15 分）",
-  "usageGateUpgrade": "Pro にする（広告なし）"
+  "usageGateUpgrade": "Pro にする（広告なし）",
+  "reconnectingShort": "再接続中…",
+  "chooseMac": "接続先を選ぶ",
+  "forgetMacConfirm": "この Mac の登録を削除しますか？",
+  "clipboardSendHint": "送るときに iPhone のクリップボードを読み取ります"
 }

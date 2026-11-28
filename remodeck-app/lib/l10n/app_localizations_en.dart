@@ -326,4 +326,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get usageGateUpgrade => 'Upgrade to Pro (No Ads)';
+
+  @override
+  String get reconnectingShort => 'Reconnecting…';
+
+  @override
+  String get chooseMac => 'Choose a Mac';
+
+  @override
+  String get forgetMacConfirm => 'Remove this Mac?';
+
+  @override
+  String get clipboardSendHint => 'Your iPhone clipboard is read only when you send.';
 }

@@ -371,6 +371,33 @@ void main() {
         expectSingleLineLabels(t, 'control + keyboard');
       });
 
+      testWidgets('control screen reconnecting banner', (t) async {
+        await _setView(t);
+        final session = _Session(
+          SessionStatus(
+            state: SessionState.reconnecting,
+            macName: macName,
+            failure: SessionFailure.unreachable,
+          ),
+        );
+        await t.pumpWidget(
+          harness(
+            ControlScreen(
+              session: session,
+              settings: SettingsStore(prefs),
+              onOpenSettings: () {},
+              trackpadTouching: ValueNotifier(false),
+            ),
+            locale: locale,
+            textScale: _margin,
+          ),
+        );
+        await t.pump();
+        expect(find.text(l.reconnectingShort), findsOneWidget);
+        expect(find.text(l.chooseMac), findsOneWidget);
+        expectSingleLineLabels(t, 'control reconnecting');
+      });
+
       for (final sheet in ['shortcuts', 'media', 'clipboard']) {
         testWidgets('$sheet sheet', (t) async {
           await pumpControl(t);

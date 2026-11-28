@@ -159,6 +159,16 @@ void main() {
     expect(session.disconnects, 1);
   });
 
+  for (final state in [SessionState.connecting, SessionState.reconnecting]) {
+    testWidgets('disconnect row also shows while ${state.name}', (t) async {
+      await pump(t, status: SessionStatus(state: state, macName: 'My Mac'));
+      expect(find.text('My Mac'), findsOneWidget);
+      await t.tap(find.text(ja.disconnectFromMac));
+      await t.pumpAndSettle();
+      expect(session.disconnects, 1);
+    });
+  }
+
   testWidgets('forget paired mac removes it from list and store', (t) async {
     final a = mac(1, 'Mac A'), b = mac(2, 'Mac B');
     await pump(t, macs: [a, b]);

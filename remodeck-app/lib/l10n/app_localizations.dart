@@ -724,6 +724,30 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'Pro にする（広告なし）'**
   String get usageGateUpgrade;
+
+  /// No description provided for @reconnectingShort.
+  ///
+  /// In ja, this message translates to:
+  /// **'再接続中…'**
+  String get reconnectingShort;
+
+  /// No description provided for @chooseMac.
+  ///
+  /// In ja, this message translates to:
+  /// **'接続先を選ぶ'**
+  String get chooseMac;
+
+  /// No description provided for @forgetMacConfirm.
+  ///
+  /// In ja, this message translates to:
+  /// **'この Mac の登録を削除しますか？'**
+  String get forgetMacConfirm;
+
+  /// No description provided for @clipboardSendHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'送るときに iPhone のクリップボードを読み取ります'**
+  String get clipboardSendHint;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

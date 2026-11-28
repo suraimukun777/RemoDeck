@@ -20,6 +20,9 @@ class FakeSession implements RemoteSession {
     macOs: 'macos',
   );
   final sent = <Map<String, dynamic>>[];
+  int disconnects = 0;
+  @override
+  void disconnect() => disconnects++;
   @override
   Stream<SessionStatus> get status => ctl.stream;
   @override
@@ -164,6 +167,49 @@ void main() {
     session.ctl.add(session.cur);
     await t.pump();
     expect(find.text(ja.accessibilityBanner), findsOneWidget);
+  });
+
+  testWidgets('reconnect banner: label, failure reason, choose-Mac button',
+      (t) async {
+    await pump(t);
+    expect(find.byKey(const Key('reconnect_banner')), findsNothing);
+
+    session.cur = const SessionStatus(
+        state: SessionState.reconnecting, macName: 'Studio');
+    session.ctl.add(session.cur);
+    await t.pump();
+    expect(find.byKey(const Key('reconnect_banner')), findsOneWidget);
+    expect(find.text(ja.reconnectingShort), findsOneWidget);
+    expect(find.text(ja.failureUnreachable), findsNothing);
+
+    session.cur = const SessionStatus(
+        state: SessionState.reconnecting,
+        macName: 'Studio',
+        failure: SessionFailure.unreachable);
+    session.ctl.add(session.cur);
+    await t.pump();
+    await t.pump();
+    expect(find.text(ja.failureUnreachable), findsOneWidget);
+
+    await t.tap(find.text(ja.chooseMac));
+    await t.pump();
+    expect(session.disconnects, 1);
+
+    session.cur = const SessionStatus(
+        state: SessionState.connected, macName: 'Studio');
+    session.ctl.add(session.cur);
+    await t.pump();
+    expect(find.byKey(const Key('reconnect_banner')), findsNothing);
+  });
+
+  testWidgets('reconnect banner also shows while connecting', (t) async {
+    await pump(t);
+    session.cur = const SessionStatus(
+        state: SessionState.connecting, macName: 'Studio');
+    session.ctl.add(session.cur);
+    await t.pump();
+    expect(find.byKey(const Key('reconnect_banner')), findsOneWidget);
+    expect(find.text(ja.chooseMac), findsOneWidget);
   });
 
   testWidgets('open sheet is closed when ControlScreen is disposed', (t) async {

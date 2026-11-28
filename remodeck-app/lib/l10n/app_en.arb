@@ -104,5 +104,9 @@
   "usageGateTitle": "Keep Using RemoDeck",
   "usageGateBody": "Watch a short ad to keep using RemoDeck for another 15 minutes, or upgrade to Pro to remove ads for good.",
   "usageGateWatchAd": "Watch Ad (+15 min)",
-  "usageGateUpgrade": "Upgrade to Pro (No Ads)"
+  "usageGateUpgrade": "Upgrade to Pro (No Ads)",
+  "reconnectingShort": "Reconnecting…",
+  "chooseMac": "Choose a Mac",
+  "forgetMacConfirm": "Remove this Mac?",
+  "clipboardSendHint": "Your iPhone clipboard is read only when you send."
 }

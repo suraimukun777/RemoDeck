@@ -103,6 +103,7 @@ class _ControlScreenState extends State<ControlScreen> {
         child: Column(
           children: [
             _topBar(),
+            if (_reconnecting) _reconnectBanner(),
             if (_status.macPermissionMissing) _banner(),
             Expanded(
               child: Padding(
@@ -162,6 +163,70 @@ class _ControlScreenState extends State<ControlScreen> {
             icon: Icon(Icons.settings, color: colors.textMuted),
             onPressed: widget.onOpenSettings,
           ),
+        ],
+      ),
+    );
+  }
+
+  bool get _reconnecting => switch (_status.state) {
+    SessionState.connecting ||
+    SessionState.reconnecting ||
+    SessionState.awaitingApproval => true,
+    _ => false,
+  };
+
+  /// While the link is being re-established the screen is not a dead end:
+  /// show why and let the user go back to the Mac list.
+  Widget _reconnectBanner() {
+    final colors = RemoDeckColors.of(context);
+    final l = AppLocalizations.of(context);
+    final f = _status.failure;
+    return Container(
+      key: const Key('reconnect_banner'),
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+      decoration: BoxDecoration(
+        color: colors.warning.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: colors.warning.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.sync, color: colors.warning, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l.reconnectingShort,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: colors.text,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              TextButton(
+                key: const Key('btn_choose_mac'),
+                onPressed: widget.session.disconnect,
+                child: Text(l.chooseMac, maxLines: 1, softWrap: false),
+              ),
+            ],
+          ),
+          if (f != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 8, bottom: 6),
+              child: Text(
+                failureMessage(l, f),
+                key: const Key('reconnect_reason_body'),
+                style: TextStyle(color: colors.textMuted, fontSize: 12),
+              ),
+            ),
         ],
       ),
     );

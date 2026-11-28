@@ -326,4 +326,16 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get usageGateUpgrade => 'Pro にする（広告なし）';
+
+  @override
+  String get reconnectingShort => '再接続中…';
+
+  @override
+  String get chooseMac => '接続先を選ぶ';
+
+  @override
+  String get forgetMacConfirm => 'この Mac の登録を削除しますか？';
+
+  @override
+  String get clipboardSendHint => '送るときに iPhone のクリップボードを読み取ります';
 }

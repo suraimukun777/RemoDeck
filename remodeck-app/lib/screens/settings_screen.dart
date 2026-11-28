@@ -148,7 +148,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  bool get _connected => _status.state == SessionState.connected;
+  /// Connected, or (re)connecting to a Mac: the disconnect row is the way
+  /// out of a reconnect loop.
+  bool get _connected => switch (_status.state) {
+    SessionState.connected ||
+    SessionState.connecting ||
+    SessionState.reconnecting ||
+    SessionState.awaitingApproval => true,
+    _ => false,
+  };
 
   @override
   Widget build(BuildContext context) {
