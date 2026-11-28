@@ -603,7 +603,7 @@
       <div class="meta-row">
         <span class="meta-chip updated">
           <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"/><polyline points="12 6 12 12 16 14"/></svg>
-          Last updated: April 2026
+          Last updated: 2026-11-29
         </span>
         <span class="meta-chip version">
           <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
@@ -625,7 +625,7 @@
             <div class="summary-icon green">
               <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
             </div>
-            <div class="summary-text"><strong>Local Wi-Fi only</strong> — nothing leaves your network</div>
+            <div class="summary-text"><strong>Input &amp; clipboard stay on your Wi-Fi</strong> — never sent to our servers</div>
           </div>
           <div class="summary-item">
             <div class="summary-icon green">
@@ -637,7 +637,7 @@
             <div class="summary-icon yellow">
               <svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             </div>
-            <div class="summary-text"><strong>AdMob (free tier)</strong> may collect device identifiers</div>
+            <div class="summary-text"><strong>AdMob (free version)</strong> may use the advertising identifier</div>
           </div>
           <div class="summary-item">
             <div class="summary-icon blue">
@@ -649,7 +649,7 @@
             <div class="summary-icon green">
               <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
             </div>
-            <div class="summary-text"><strong>Camera</strong> used only for QR scanning, never stored</div>
+            <div class="summary-text"><strong>Camera</strong> only if you scan a pairing QR code, never stored</div>
           </div>
         </div>
       </div>
@@ -670,12 +670,12 @@
           </div>
           <p class="policy-text">
             RemoDeck (&ldquo;we,&rdquo; &ldquo;our,&rdquo; or &ldquo;the app&rdquo;) is a remote control application that
-            connects your smartphone to a PC over your local Wi-Fi network. This Privacy Policy explains how we handle
+            connects your iPhone to your Mac over your local Wi-Fi network. This Privacy Policy explains how we handle
             information in connection with your use of RemoDeck.
           </p>
           <p class="policy-text">
             <strong>Short version:</strong> RemoDeck does not collect, transmit, or store any personal data on our
-            servers — because we don&rsquo;t have servers. All communication is strictly between your phone and your PC
+            servers — because we don&rsquo;t have servers. All communication is strictly between your iPhone and your Mac
             on your own local network.
           </p>
         </div>
@@ -699,7 +699,7 @@
           </div>
           <div class="highlight-card">
             <div class="highlight-card-title"><span class="dot green"></span>No cloud storage</div>
-            <div class="highlight-card-body">Nothing you type, click, or paste is ever stored on a remote server. All input events travel directly from your phone to your PC over the local network and nowhere else.</div>
+            <div class="highlight-card-body">Nothing you type, click, or paste is ever stored on a remote server. All input events travel directly from your iPhone to your Mac over the local network and nowhere else. Input and clipboard data never go to our servers.</div>
           </div>
         </div>
 
@@ -710,25 +710,25 @@
           </div>
           <p class="policy-text">
             RemoDeck communicates exclusively over your local Wi-Fi network using a direct connection between
-            the app (on your phone) and the RemoDeck server (on your PC). This means:
+            the RemoDeck app (on your iPhone) and the RemoDeck companion app (on your Mac). The app uses the local network only to find and talk to your own Mac. This means:
           </p>
 
           <div class="highlight-card">
             <div class="highlight-card-title"><span class="dot blue"></span>LAN only — no internet routing</div>
             <div class="highlight-card-body">
-              Mouse movements, keystrokes, media controls, and clipboard contents are sent as encrypted local packets between your two devices. Traffic never passes through the internet or any third-party relay server.
+              Mouse movements, keystrokes, media keys, and clipboard contents go directly from your iPhone to your Mac over the LAN, encrypted with X25519 key exchange and ChaCha20-Poly1305. They never pass through our servers, the internet, or any third-party relay.
             </div>
           </div>
           <div class="highlight-card">
             <div class="highlight-card-title"><span class="dot blue"></span>Clipboard sync is local only</div>
             <div class="highlight-card-body">
-              When you use the clipboard sync feature, the clipboard content is transmitted only between your phone and your PC on the local network. It is never stored or forwarded outside your LAN.
+              When you use the clipboard sync feature, the clipboard content is transmitted only between your iPhone and your Mac on the local network. It is never stored or forwarded outside your LAN.
             </div>
           </div>
           <div class="highlight-card">
-            <div class="highlight-card-title"><span class="dot blue"></span>QR code connection</div>
+            <div class="highlight-card-title"><span class="dot blue"></span>Mac app update check</div>
             <div class="highlight-card-body">
-              The QR code displayed by the RemoDeck server encodes the local IP address of your PC. Scanning it never sends data to external services.
+              The RemoDeck Mac app checks remodeck.vercel.app/version.json to see whether a newer version is available. This is a plain request for a small public file; no input, clipboard, or personal data is included.
             </div>
           </div>
         </div>
@@ -751,11 +751,11 @@
             <tbody>
               <tr>
                 <td>Camera</td>
-                <td>Used exclusively to scan the QR code displayed by the RemoDeck desktop server. The camera feed is processed on-device and never stored, shared, or uploaded.</td>
+                <td>Used only if you choose to scan a pairing QR code shown by the Mac app. The camera feed is processed on-device and never stored, shared, or uploaded.</td>
               </tr>
               <tr>
                 <td>Local Network</td>
-                <td>Required to discover and connect to the RemoDeck server on your Wi-Fi network. No data is sent outside the local network.</td>
+                <td>Required to find and connect to your own Mac on your Wi-Fi network. No data is sent outside the local network.</td>
               </tr>
               <tr>
                 <td>Vibration</td>
@@ -771,15 +771,15 @@
             <h2 class="section-title">Advertising (Free Tier) — Google AdMob</h2>
           </div>
           <p class="policy-text">
-            The free version of RemoDeck displays banner advertisements provided by Google AdMob. AdMob may
-            collect certain data to serve relevant ads. This is the only third-party data collection in the app,
+            The free version of RemoDeck displays short advertisements provided by Google AdMob. AdMob may
+            use the device advertising identifier and ad-interaction data to serve and measure ads. This is the only third-party data collection in the app,
             and it applies only to free-tier users.
           </p>
 
           <div class="highlight-card">
             <div class="highlight-card-title"><span class="dot yellow"></span>What AdMob may collect</div>
             <div class="highlight-card-body">
-              Device identifiers (such as IDFA on iOS or Android Advertising ID), IP address, app usage data, and other device information as described in
+              The device advertising identifier (IDFA), ad-interaction data, IP address, and other device information as described in
               <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google&rsquo;s Privacy Policy</a>.
               This data is used by Google to serve targeted advertising.
             </div>
@@ -791,9 +791,9 @@
             </div>
           </div>
           <div class="highlight-card">
-            <div class="highlight-card-title"><span class="dot yellow"></span>Ad placement policy</div>
+            <div class="highlight-card-title"><span class="dot yellow"></span>Ad frequency</div>
             <div class="highlight-card-body">
-              Ads are shown only on the Keyboard and Clipboard tabs. Ads are never displayed on the Trackpad tab during active use, ensuring they do not interrupt your primary workflow.
+              The free version shows a short ad about once every 15 minutes of use.
             </div>
           </div>
 
@@ -835,7 +835,7 @@
             Because RemoDeck does not collect personal data, there is no user data stored on our end to retain or delete. All operational data (input events, clipboard content) exists only transiently in memory during an active session and is discarded when the session ends.
           </p>
           <p class="policy-text">
-            All communication between the app and the PC server uses an encrypted channel on your local network to protect against interception by other devices on the same network.
+            All communication between the iPhone app and the Mac app is end-to-end encrypted (X25519 + ChaCha20-Poly1305) to protect against interception by other devices on the same network. No account is needed.
           </p>
         </div>
 
@@ -894,10 +894,10 @@
             <h2 class="section-title">概要</h2>
           </div>
           <p class="policy-text">
-            RemoDeck（以下「本アプリ」）は、スマートフォンとPCをローカルWi-Fiネットワーク経由で接続し、マウス・キーボード・メディア・クリップボードを遠隔操作できるリモコンアプリです。本プライバシーポリシーは、本アプリの利用に際して情報をどのように取り扱うかを説明するものです。
+            RemoDeck（以下「本アプリ」）は、iPhoneとMacをローカルWi-Fiネットワーク経由で接続し、トラックパッド・キーボード・メディアキー・クリップボード送信でMacを遠隔操作できるリモコンアプリです。本プライバシーポリシーは、本アプリの利用に際して情報をどのように取り扱うかを説明するものです。
           </p>
           <p class="policy-text">
-            <strong>一言でまとめると：</strong>RemoDeckは、当社のサーバーに個人データを収集・送信・保存しません。そもそも当社はサーバーを運営していません。すべての通信は、お使いのローカルネットワーク上のスマートフォンとPCの間のみで行われます。
+            <strong>一言でまとめると：</strong>RemoDeckは、当社のサーバーに個人データを収集・送信・保存しません。そもそも当社はサーバーを運営していません。すべての通信は、お使いのローカルネットワーク上のiPhoneとMacの間のみで行われます。
           </p>
         </div>
 
@@ -920,7 +920,7 @@
           </div>
           <div class="highlight-card">
             <div class="highlight-card-title"><span class="dot green"></span>クラウドストレージなし</div>
-            <div class="highlight-card-body">タイプした文字・クリック操作・貼り付けたテキストは、いかなる外部サーバーにも保存されません。すべての入力操作はスマートフォンからPCへ、ローカルネットワーク経由で直接送信されます。</div>
+            <div class="highlight-card-body">タイプした文字・クリック操作・貼り付けたテキストは、いかなる外部サーバーにも保存されません。すべての入力操作はiPhoneからMacへ、ローカルネットワーク経由で直接送信されます。入力内容やクリップボードのデータが当社のサーバーに送られることはありません。</div>
           </div>
         </div>
 
@@ -930,25 +930,25 @@
             <h2 class="section-title">ローカルネットワーク通信</h2>
           </div>
           <p class="policy-text">
-            RemoDeckは、スマートフォン上のアプリとPC上のRemoDeckサーバー間の直接接続により、ローカルWi-Fiネットワーク内のみで通信を行います。
+            RemoDeckは、iPhone上のアプリとMac上のRemoDeck Macアプリの間の直接接続により、通信を行います。ローカルネットワークは、お使いのMacを見つけて通信するためだけに使用します。
           </p>
 
           <div class="highlight-card">
             <div class="highlight-card-title"><span class="dot blue"></span>LANのみ ― インターネット経由なし</div>
             <div class="highlight-card-body">
-              マウス操作・キー入力・メディアコントロール・クリップボードの内容は、暗号化されたローカルパケットとしてデバイス間で送受信されます。インターネットや第三者のリレーサーバーを経由することはありません。
+              トラックパッド操作・キー入力・メディアキー・クリップボードの内容は、LAN内でiPhoneからMacへ直接、X25519鍵交換とChaCha20-Poly1305で暗号化されて送信されます。当社のサーバー、インターネット、第三者のリレーを経由することはありません。
             </div>
           </div>
           <div class="highlight-card">
             <div class="highlight-card-title"><span class="dot blue"></span>クリップボード同期はローカルのみ</div>
             <div class="highlight-card-body">
-              クリップボード同期機能を使用した場合、クリップボードの内容はローカルネットワーク上のスマートフォンとPCの間のみで送受信されます。LAN外部に転送・保存されることは一切ありません。
+              クリップボード同期機能を使用した場合、クリップボードの内容はローカルネットワーク上のiPhoneとMacの間のみで送受信されます。LAN外部に転送・保存されることは一切ありません。
             </div>
           </div>
           <div class="highlight-card">
-            <div class="highlight-card-title"><span class="dot blue"></span>QRコードによる接続</div>
+            <div class="highlight-card-title"><span class="dot blue"></span>Macアプリのアップデート確認</div>
             <div class="highlight-card-body">
-              RemoDeckサーバーが表示するQRコードには、PCのローカルIPアドレスのみが含まれています。QRコードを読み取る際に外部サービスへデータが送信されることはありません。
+              RemoDeck Macアプリは、新しいバージョンがあるかを確認するために remodeck.vercel.app/version.json を取得します。公開された小さなファイルを取得するだけで、入力内容・クリップボード・個人データは含まれません。
             </div>
           </div>
         </div>
@@ -971,11 +971,11 @@
             <tbody>
               <tr>
                 <td>カメラ</td>
-                <td>RemoDeckデスクトップサーバーが表示するQRコードを読み取るためのみに使用します。カメラ映像はデバイス上で処理され、保存・共有・アップロードされることはありません。</td>
+                <td>Macアプリが表示するペアリング用QRコードを、読み取りを選んだ場合にのみ使用します。カメラ映像はデバイス上で処理され、保存・共有・アップロードされることはありません。</td>
               </tr>
               <tr>
                 <td>ローカルネットワーク</td>
-                <td>Wi-Fiネットワーク上のRemoDeckサーバーを探索・接続するために必要です。データはローカルネットワーク外に送信されません。</td>
+                <td>Wi-Fiネットワーク上のお使いのMacを探して接続するために必要です。</td>
               </tr>
               <tr>
                 <td>バイブレーション</td>
@@ -991,13 +991,13 @@
             <h2 class="section-title">広告（無料プラン）― Google AdMob</h2>
           </div>
           <p class="policy-text">
-            RemoDeckの無料版では、Google AdMobが提供するバナー広告を表示しています。AdMobは関連性の高い広告を配信するために一定のデータを収集することがあります。これが本アプリにおける唯一のサードパーティデータ収集であり、無料プランのユーザーのみに適用されます。
+            RemoDeckの無料版では、Google AdMobが提供する短い広告を表示しています。AdMobは広告の配信・効果測定のために、端末の広告識別子や広告の操作データを利用することがあります。これが本アプリにおける唯一のサードパーティデータ収集であり、無料プランのユーザーのみに適用されます。
           </p>
 
           <div class="highlight-card">
             <div class="highlight-card-title"><span class="dot yellow"></span>AdMobが収集する可能性があるデータ</div>
             <div class="highlight-card-body">
-              デバイス識別子（iOSのIDFAやAndroid広告IDなど）、IPアドレス、アプリ利用データ、その他のデバイス情報が
+              端末の広告識別子（IDFA）、広告の操作データ、IPアドレス、アプリ利用データ、その他のデバイス情報が
               <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Googleのプライバシーポリシー</a>
               に従い収集される場合があります。このデータはGoogleがターゲット広告を配信するために使用されます。
             </div>
@@ -1009,9 +1009,9 @@
             </div>
           </div>
           <div class="highlight-card">
-            <div class="highlight-card-title"><span class="dot yellow"></span>広告表示ポリシー</div>
+            <div class="highlight-card-title"><span class="dot yellow"></span>広告の頻度</div>
             <div class="highlight-card-body">
-              広告はキーボードタブとクリップボードタブのみに表示されます。メインのトラックパッドタブには、使用中に広告が表示されることはありません。
+              無料版では、15分ごとに短い広告を1回表示します。
             </div>
           </div>
 
@@ -1054,7 +1054,7 @@
             RemoDeckは個人データを収集しないため、当社側に保持・削除すべきユーザーデータは存在しません。入力操作やクリップボードの内容などの動作データはセッション中のメモリ上にのみ一時的に存在し、セッション終了時に破棄されます。
           </p>
           <p class="policy-text">
-            アプリとPCサーバー間の通信は、同一ネットワーク上の他のデバイスによる傍受を防ぐため、ローカルネットワーク上で暗号化されたチャネルを使用しています。
+            iPhoneアプリとMacアプリ間の通信は、同一ネットワーク上の他のデバイスによる傍受を防ぐため、エンドツーエンドで暗号化されています（X25519 + ChaCha20-Poly1305）。アカウントの登録は不要です。
           </p>
         </div>
 

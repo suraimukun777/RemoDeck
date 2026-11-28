@@ -15,3 +15,5 @@ remodeck-mac/build/
 remodeck-mac/*.xcodeproj/
 remodeck-mac/RemoDeckCore/.build/
 dist/
+
+website/downloads/*.dmg
