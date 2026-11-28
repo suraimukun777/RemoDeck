@@ -581,6 +581,11 @@ SAS は6桁（100万通り）しかない。もし一方が**相手の使い捨�
 
 以下は**説明用の固定鍵**（秘密鍵 = 同じバイトを32個並べたもの）で計算した実際の値。実装の正誤確認には `protocol/test-vectors.json` を使うが、この例も同じ規則で計算されているので一致しなければならない。
 
+`test-vectors.json` の構成:
+
+- `cases`（正常系、3件。先頭が本節の例）: 4つの秘密鍵と公開鍵、`commit`、`hello`・`hello_ack`・`reveal` の正確なテキスト、`mac_id`（`hello_ack.id` と同じ）、`th`、`i2r_key`・`r2i_key`、`sas`、各方向 counter 0・1 のフレーム。
+- `negative_cases`（異常系）: 必ず拒否しなければならない入力。§9.5。
+
 ### 9.1 鍵
 
 | 鍵 | 秘密鍵 | 公開鍵（hex） |
@@ -651,6 +656,20 @@ frame = 0000000000000000                                   ← counter
         3f7e5800082a045afd7cde28d0be589c                    ← tag (16 B)
 ```
 
+### 9.5 異常系ベクタ（`negative_cases`）
+
+各要素は `name`（識別名）、`description`（説明）、`expect`（拒否の理由）と、理由ごとの入力を持つ。実装は各入力を、示された段階で拒否しなければならない（Mac 側の検査ならいずれも何も送らずに切断、§4.3・§4.4・§5.2）。入力は §9 の正常系 `cases[0]` から作っている。
+
+| `expect` | 入力フィールド | 拒否すべき処理 |
+|---|---|---|
+| `reject_base64` | `value`（不正な base64 文字列）、`field`、`reveal`（`value` を `s` に入れた `reveal` テキスト） | §3.2 の厳格なデコード（未使用ビットが0でない・パディングなし・URL-safe 文字・改行・31/33バイト） |
+| `reject_non_canonical_key` | `public_key`（32バイトの base64） | §3.1 の正規形検査（`u ≥ p`、最上位ビットが1） |
+| `reject_zero_shared_secret` | `responder_static_priv`・`responder_eph_priv`・`initiator_static_pub`・`initiator_eph_pub` | §4.3 手順3（Mac 側の DH 結果が全ゼロ。`initiator_eph_pub` は正規形の小位数点: 0、1、p−1、位数8の点2つ） |
+| `reject_commit_mismatch` | `hello`・`reveal` のテキスト | §4.3 手順2（`SHA-256(s‖e)` が `hello.commit` と違う） |
+| `reject_counter` | `key`（`k_i2r`）、`expected_counter`（0）、`frames`（先頭が対象） | §5.2 の counter 検査（counter 1 のフレーム、counter を書き換えたフレーム） |
+| `reject_tag` | 同上 | §5.2 の tag 検証（tag・暗号文の1ビット反転） |
+| `reject_first_frame_not_confirm` | 同上。`frames[0]` は counter 0 の正しい `ping`、`frames[1]` は counter 1 の `confirm` | §4.4（最初のフレームが復号できても `confirm` でなければ切断。`confirm` は counter 0 でなければならない） |
+
 ---
 
 ## 10. 安全性の考え方（要約）
@@ -683,4 +702,5 @@ frame = 0000000000000000                                   ← counter
 
 - **2026-11-28 独立レビュー**（別の AI レビュー担当に本書のみを渡し、許可なき操作・盗聴・SAS をすり抜ける中間者・過去の通信の復号の可否と、暗号の組み立ての誤りを問うた）: 致命的指摘1件（C1: Mac 側での SAS の総当たり — `pair` ハンドシェイクを何度も開き、一致しない Mac 側 SAS を `confirm` 前に黙って捨てられる）と軽微な指摘4件（平文 `error` が認証されない／同時接続数の上限がない／非正規形の X25519 公開鍵を受け付ける／SAS の `mod 10^6` の偏りの記載がない）。すべて本版で修正した（§4.2 ペアリング予算、§4.6、§7 平文の失敗、§2 接続上限、§3.1 公開鍵の正規形）。
 - **2026-11-28 再レビュー**: C1 と軽微4件は解消済みと確認。新たな重要指摘1件（N1: 同時接続8本の上限を、`resume` の遅い未確認接続で埋めると予算を使わずに許可済み iPhone を締め出せる）。本版で修正した: 上限は未確認ハンドシェイクだけに適用し、満杯時は最も古いものを追い出し、同一 IP は2本まで、TCP 受理から `confirm` まで合計5秒（§2、§4.9、§11）。あわせて平文のペアリング予算エラーを `pairing_limited` に改名し（`pair_result.reason:"rate_limited"` と区別）、Mac の鍵が変わったときに UI で新しい鍵を受け入れさせないことを §4.3 に明記した。
+- **2026-11-28 ブランチ全体の最終レビュー（計画A）**: 重要2件・軽微9件を本版で修正した: 同じ iPhone の古い接続が自分の再接続を `busy` で締め出す問題（I1。§4.7・§4.8 の同一 `TrustedDevice.id` の黙った置き換え、§2 の Mac 側 TCP キープアライブ）、未記載だった `mac_permission_missing` を §6.1・§7 に「暗号化・切断しない・最終でない・変化ごとに1回」として記載し `mac_permission_ok` を追加（I2）、`name` の長さを UTF-16 コード単位に統一・表示名の無害化（§4.1）、1文字キー名の意味（§6.3）、`connected` 前のアプリ層 `ping` の禁止（§6.2・§8.2）、異常系テストベクタ `negative_cases` と正常系の `mac_id`・`reveal`（§9.5）。
 - それ以前に作成者が自ら見つけて修正済みの問題: iPhone 側での SAS の総当たり（コミットメントの導入）、`th` に `reveal` のテキストを入れると総当たりが復活する問題（生鍵を入れる形に変更）、鍵確認前に操作枠を占有できる問題（`confirm` の導入）、counter の検査が緩い問題（ちょうど +1 に変更）。

@@ -86,12 +86,16 @@ final class HandshakeTests: XCTestCase {
             remoteStatic: zero, remoteEphemeral: zero, helloBytes: Data(), helloAckBytes: Data()))
     }
 
-    func test_matchesCommittedTestVectors() throws {
+    private func vectors() throws -> [String: Any] {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("protocol/test-vectors.json")
-        let json = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+        return try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+    }
+
+    func test_matchesCommittedTestVectors() throws {
+        let json = try vectors()
         let cases = json["cases"] as! [[String: Any]]
         XCTAssertGreaterThanOrEqual(cases.count, 3)
         func b64(_ c: [String: Any], _ k: String) -> Data { Data(base64Encoded: c[k] as! String)! }
@@ -108,6 +112,10 @@ final class HandshakeTests: XCTestCase {
             let hello = Data((c["hello"] as! String).utf8), ack = Data((c["hello_ack"] as! String).utf8)
             let th = Data(SHA256.hash(data: hello + ack + si.publicKey.rawRepresentation + ei.publicKey.rawRepresentation))
             XCTAssertEqual(b64(c, "th"), th)
+            XCTAssertEqual(c["mac_id"] as? String, Handshake.macId(staticPublicKey: sm.publicKey))
+            let reveal = try Reveal.decode(Data((c["reveal"] as! String).utf8))
+            XCTAssertEqual(reveal, Reveal(s: si.publicKey.rawRepresentation, e: ei.publicKey.rawRepresentation))
+            XCTAssertEqual(try HelloAck.decode(ack).id, c["mac_id"] as? String)
             for initiator in [true, false] {
                 let k = try Handshake.derive(isInitiator: initiator,
                     localStatic: initiator ? si : sm, localEphemeral: initiator ? ei : em,
@@ -119,5 +127,63 @@ final class HandshakeTests: XCTestCase {
                 XCTAssertEqual(k.sas, c["sas"] as? String)
             }
         }
+    }
+
+    /// §9 `negative_cases`: every input must be rejected for the named reason.
+    func test_negativeVectorsAreRejected() throws {
+        let negatives = try XCTUnwrap(try vectors()["negative_cases"] as? [[String: Any]])
+        var seen = Set<String>()
+        for c in negatives {
+            let name = c["name"] as! String, expect = c["expect"] as! String
+            seen.insert(expect)
+            func b64(_ k: String) -> Data { Data(base64Encoded: c[k] as! String)! }
+            switch expect {
+            case "reject_base64":
+                // Both Wire's strict decoder and a full reveal decode must refuse it.
+                XCTAssertThrowsError(try strictBase64Key(c["value"] as! String), name)
+                XCTAssertThrowsError(try Reveal.decode(Data((c["reveal"] as! String).utf8)), name)
+            case "reject_non_canonical_key":
+                let raw = Data(base64Encoded: c["public_key"] as! String)!
+                XCTAssertEqual(raw.count, 32, name)
+                XCTAssertFalse(Handshake.isCanonical(raw), name)
+            case "reject_zero_shared_secret":
+                let sm = try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: b64("responder_static_priv"))
+                let em = try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: b64("responder_eph_priv"))
+                let si = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: b64("initiator_static_pub"))
+                let ei = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: b64("initiator_eph_pub"))
+                XCTAssertTrue(Handshake.isCanonical(ei.rawRepresentation), "\(name): canonical, so only the DH check rejects it")
+                XCTAssertThrowsError(try Handshake.derive(isInitiator: false, localStatic: sm, localEphemeral: em,
+                    remoteStatic: si, remoteEphemeral: ei, helloBytes: Data(), helloAckBytes: Data()), name) {
+                    XCTAssertEqual($0 as? HandshakeError, .zeroSharedSecret)
+                }
+            case "reject_commit_mismatch":
+                let hello = try Hello.decode(Data((c["hello"] as! String).utf8))
+                let reveal = try Reveal.decode(Data((c["reveal"] as! String).utf8))
+                XCTAssertTrue(Handshake.isCanonical(reveal.s) && Handshake.isCanonical(reveal.e), name)
+                XCTAssertNotEqual(Data(SHA256.hash(data: reveal.s + reveal.e)), hello.commit, name)
+                // And through the Mac state machine: closed without a reply.
+                let session = Session(macName: "Mac", identity: .init(), trust: InMemoryTrustStore(), arbiter: Arbiter())
+                XCTAssertEqual(session.receive(.text(c["hello"] as! String)).count, 1, name)
+                XCTAssertEqual(session.receive(.text(c["reveal"] as! String)), [.close], name)
+            case "reject_counter", "reject_tag", "reject_first_frame_not_confirm":
+                let key = SymmetricKey(data: b64("key"))
+                let receiver = FrameCipher(sendKey: SymmetricKey(size: .bits256), receiveKey: key)
+                let frames = (c["frames"] as! [String]).map { Data(base64Encoded: $0)! }
+                XCTAssertEqual(c["expected_counter"] as? Int, 0, name)
+                if expect == "reject_first_frame_not_confirm" {
+                    // Authentic frame at counter 0, but not a confirm: the Mac closes (§4.4).
+                    let plain = try receiver.open(frames[0])
+                    XCTAssertNotEqual(try? ControlMessage.decode(plain), .confirm, name)
+                } else {
+                    XCTAssertThrowsError(try receiver.open(frames[0]), name) {
+                        XCTAssertEqual($0 as? FrameError, expect == "reject_counter" ? .replay : .authenticationFailed, name)
+                    }
+                }
+            default:
+                XCTFail("unknown expectation \(expect) in \(name)")
+            }
+        }
+        XCTAssertEqual(seen, ["reject_base64", "reject_non_canonical_key", "reject_zero_shared_secret",
+                              "reject_commit_mismatch", "reject_counter", "reject_tag", "reject_first_frame_not_confirm"])
     }
 }

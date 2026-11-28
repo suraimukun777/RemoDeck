@@ -35,9 +35,11 @@
       "initiator_eph_pub" : "D6poTtKIZ7l/Smot7l34zpdOdrcBjj8iocTPJnhXDyA=",
       "initiator_static_priv" : "ERERERERERERERERERERERERERERERERERERERERERE=",
       "initiator_static_pub" : "e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3PxM=",
+      "mac_id" : "19bd195f8fa9ecb9",
       "r2i_key" : "MHOhJdxmOGNfGVAXeHlo1ETIQQEDoAg976I7tVPpGQA=",
       "responder_eph_priv" : "REREREREREREREREREREREREREREREREREREREREREQ=",
       "responder_static_priv" : "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",
+      "reveal" : "{\"type\":\"reveal\",\"s\":\"e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3PxM=\",\"e\":\"D6poTtKIZ7l/Smot7l34zpdOdrcBjj8iocTPJnhXDyA=\"}",
       "sas" : "967236",
       "th" : "Yof1pSfnyNNn07bnfoR9Ix8ff2jHn7mdVaOljFKCNms="
     },
@@ -76,9 +78,11 @@
       "initiator_eph_pub" : "IZ5NgA2paNKl/LAJx4T0dGxxOO257khEtznoMLBc9CQ=",
       "initiator_static_priv" : "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=",
       "initiator_static_pub" : "OKtmS9hvd9fma92a4HkpE6lP2LM6EmACfktGwfSITGc=",
+      "mac_id" : "a1ec4ad5c6a287e1",
       "r2i_key" : "n3YK0SWtGabS7xvjxF2+LRIhb0bKDyvd5pe0TTHtGbA=",
       "responder_eph_priv" : "iIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg=",
       "responder_static_priv" : "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3c=",
+      "reveal" : "{\"type\":\"reveal\",\"s\":\"OKtmS9hvd9fma92a4HkpE6lP2LM6EmACfktGwfSITGc=\",\"e\":\"IZ5NgA2paNKl/LAJx4T0dGxxOO257khEtznoMLBc9CQ=\"}",
       "sas" : "696593",
       "th" : "lO/rBLxbLGv0FIEqCZYnFGqk5Fn/WHLHvMLAtiW/CmA="
     },
@@ -117,11 +121,190 @@
       "initiator_eph_pub" : "20glfhI3l2p0rYz+3KACE0CP6JrGJR8bkwJF8kK1wxo=",
       "initiator_static_priv" : "oaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaE=",
       "initiator_static_pub" : "wwb7DvK/i3+TutmBVfo32ux02wxMvtpsbx26nTZVglI=",
+      "mac_id" : "5499e942d6e80f39",
       "r2i_key" : "/aO8KtgEGpaV+vI5MzgpaniAabLwy0emEpyhClVdIKs=",
       "responder_eph_priv" : "1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NQ=",
       "responder_static_priv" : "w8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8M=",
+      "reveal" : "{\"type\":\"reveal\",\"s\":\"wwb7DvK/i3+TutmBVfo32ux02wxMvtpsbx26nTZVglI=\",\"e\":\"20glfhI3l2p0rYz+3KACE0CP6JrGJR8bkwJF8kK1wxo=\"}",
       "sas" : "543670",
       "th" : "M4uNwvC9X33cKLqv1CyNyF3N6uhUlh/N6fEotxA5B6Y="
+    }
+  ],
+  "negative_cases" : [
+    {
+      "description" : "unused low bits of the last character are not zero (decodes, but re-encodes differently)",
+      "expect" : "reject_base64",
+      "field" : "reveal.s",
+      "name" : "base64_nonzero_padding_bits",
+      "reveal" : "{\"type\":\"reveal\",\"s\":\"e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3PxN=\",\"e\":\"D6poTtKIZ7l/Smot7l34zpdOdrcBjj8iocTPJnhXDyA=\"}",
+      "value" : "e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3PxN="
+    },
+    {
+      "description" : "no '=' padding",
+      "expect" : "reject_base64",
+      "field" : "reveal.s",
+      "name" : "base64_missing_padding",
+      "reveal" : "{\"type\":\"reveal\",\"s\":\"e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3PxM\",\"e\":\"D6poTtKIZ7l/Smot7l34zpdOdrcBjj8iocTPJnhXDyA=\"}",
+      "value" : "e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3PxM"
+    },
+    {
+      "description" : "URL-safe alphabet (- _)",
+      "expect" : "reject_base64",
+      "field" : "reveal.s",
+      "name" : "base64_url_safe_alphabet",
+      "reveal" : "{\"type\":\"reveal\",\"s\":\"e06Qm75__kTEZaIgA31gjuNYl9Me-XLwf3SJLLD3PxM=\",\"e\":\"D6poTtKIZ7l/Smot7l34zpdOdrcBjj8iocTPJnhXDyA=\"}",
+      "value" : "e06Qm75__kTEZaIgA31gjuNYl9Me-XLwf3SJLLD3PxM="
+    },
+    {
+      "description" : "embedded line break",
+      "expect" : "reject_base64",
+      "field" : "reveal.s",
+      "name" : "base64_with_newline",
+      "reveal" : "{\"type\":\"reveal\",\"s\":\"e06Qm75//kTEZaIgA31g\\njuNYl9Me+XLwf3SJLLD3PxM=\",\"e\":\"D6poTtKIZ7l/Smot7l34zpdOdrcBjj8iocTPJnhXDyA=\"}",
+      "value" : "e06Qm75//kTEZaIgA31g\njuNYl9Me+XLwf3SJLLD3PxM="
+    },
+    {
+      "description" : "decodes to 31 bytes",
+      "expect" : "reject_base64",
+      "field" : "reveal.s",
+      "name" : "base64_31_bytes",
+      "reveal" : "{\"type\":\"reveal\",\"s\":\"e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3Pw==\",\"e\":\"D6poTtKIZ7l/Smot7l34zpdOdrcBjj8iocTPJnhXDyA=\"}",
+      "value" : "e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3Pw=="
+    },
+    {
+      "description" : "decodes to 33 bytes",
+      "expect" : "reject_base64",
+      "field" : "reveal.s",
+      "name" : "base64_33_bytes",
+      "reveal" : "{\"type\":\"reveal\",\"s\":\"e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3PxMA\",\"e\":\"D6poTtKIZ7l/Smot7l34zpdOdrcBjj8iocTPJnhXDyA=\"}",
+      "value" : "e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3PxMA"
+    },
+    {
+      "description" : "u = p = 2^255 - 19",
+      "expect" : "reject_non_canonical_key",
+      "name" : "key_u_equals_p",
+      "public_key" : "7f///////////////////////////////////////38="
+    },
+    {
+      "description" : "u = p + 1",
+      "expect" : "reject_non_canonical_key",
+      "name" : "key_u_equals_p_plus_1",
+      "public_key" : "7v///////////////////////////////////////38="
+    },
+    {
+      "description" : "high bit set and u >= p",
+      "expect" : "reject_non_canonical_key",
+      "name" : "key_all_ff",
+      "public_key" : "//////////////////////////////////////////8="
+    },
+    {
+      "description" : "case 0 s_i.pub with byte[31] |= 0x80",
+      "expect" : "reject_non_canonical_key",
+      "name" : "key_high_bit_set",
+      "public_key" : "e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3P5M="
+    },
+    {
+      "description" : "reveal.e is a low-order point: u = 0",
+      "expect" : "reject_zero_shared_secret",
+      "initiator_eph_pub" : "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+      "initiator_static_pub" : "e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3PxM=",
+      "name" : "low_order_zero",
+      "responder_eph_priv" : "REREREREREREREREREREREREREREREREREREREREREQ=",
+      "responder_static_priv" : "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM="
+    },
+    {
+      "description" : "reveal.e is a low-order point: u = 1",
+      "expect" : "reject_zero_shared_secret",
+      "initiator_eph_pub" : "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+      "initiator_static_pub" : "e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3PxM=",
+      "name" : "low_order_one",
+      "responder_eph_priv" : "REREREREREREREREREREREREREREREREREREREREREQ=",
+      "responder_static_priv" : "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM="
+    },
+    {
+      "description" : "reveal.e is a low-order point: u = p - 1 (order 2)",
+      "expect" : "reject_zero_shared_secret",
+      "initiator_eph_pub" : "7P///////////////////////////////////////38=",
+      "initiator_static_pub" : "e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3PxM=",
+      "name" : "low_order_p_minus_1",
+      "responder_eph_priv" : "REREREREREREREREREREREREREREREREREREREREREQ=",
+      "responder_static_priv" : "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM="
+    },
+    {
+      "description" : "reveal.e is a low-order point: order-8 point",
+      "expect" : "reject_zero_shared_secret",
+      "initiator_eph_pub" : "4Ot6fDtBuK4WVuP68Z/EatoJjeucMrH9hmIFFl9JuAA=",
+      "initiator_static_pub" : "e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3PxM=",
+      "name" : "low_order_8a",
+      "responder_eph_priv" : "REREREREREREREREREREREREREREREREREREREREREQ=",
+      "responder_static_priv" : "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM="
+    },
+    {
+      "description" : "reveal.e is a low-order point: order-8 point",
+      "expect" : "reject_zero_shared_secret",
+      "initiator_eph_pub" : "X5yVvKNQjCSx0LFVnIPvWwREXMRYHI6G2CJO3dCfEVc=",
+      "initiator_static_pub" : "e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3PxM=",
+      "name" : "low_order_8b",
+      "responder_eph_priv" : "REREREREREREREREREREREREREREREREREREREREREQ=",
+      "responder_static_priv" : "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM="
+    },
+    {
+      "description" : "case 0 hello; reveal.e replaced by case 1 e_i.pub",
+      "expect" : "reject_commit_mismatch",
+      "hello" : "{\"type\":\"hello\",\"v\":1,\"mode\":\"pair\",\"name\":\"iPhone 15 Pro\",\"commit\":\"pGZxfbu0I72x6lDQqy++hK3x0AztnWOjqPX5AS4rnN8=\"}",
+      "name" : "commit_mismatch",
+      "reveal" : "{\"type\":\"reveal\",\"s\":\"e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3PxM=\",\"e\":\"IZ5NgA2paNKl/LAJx4T0dGxxOO257khEtznoMLBc9CQ=\"}"
+    },
+    {
+      "description" : "first frame carries counter 1 (case 0 i2r frame 1)",
+      "expect" : "reject_counter",
+      "expected_counter" : 0,
+      "frames" : [
+        "AAAAAAAAAAEF4flsKlSbrY0m1RJ6gd0T7QI+OlX057c9X6+uU5jS4H7vo7WZnIzo61DieLX5gMklznO593vXy2F+wV/0zw=="
+      ],
+      "key" : "CrqYLTzjapmczqLah015k5dauSZ07gdVA7bAY+ZtWDo=",
+      "name" : "counter_1_first"
+    },
+    {
+      "description" : "case 0 confirm frame with counter changed to 5",
+      "expect" : "reject_counter",
+      "expected_counter" : 0,
+      "frames" : [
+        "AAAAAAAAAAWy/lJ2ZMotLnVvFz4qjLemxYiWmPw5Vvug1rXeenO2PUe2"
+      ],
+      "key" : "CrqYLTzjapmczqLah015k5dauSZ07gdVA7bAY+ZtWDo=",
+      "name" : "counter_field_altered"
+    },
+    {
+      "description" : "case 0 confirm frame with the last tag byte flipped",
+      "expect" : "reject_tag",
+      "expected_counter" : 0,
+      "frames" : [
+        "AAAAAAAAAACy/lJ2ZMotLnVvFz4qjLemxYiWmPw5Vvug1rXeenO2PUe3"
+      ],
+      "key" : "CrqYLTzjapmczqLah015k5dauSZ07gdVA7bAY+ZtWDo=",
+      "name" : "tag_altered"
+    },
+    {
+      "description" : "case 0 confirm frame with the first ciphertext byte flipped",
+      "expect" : "reject_tag",
+      "expected_counter" : 0,
+      "frames" : [
+        "AAAAAAAAAACz/lJ2ZMotLnVvFz4qjLemxYiWmPw5Vvug1rXeenO2PUe2"
+      ],
+      "key" : "CrqYLTzjapmczqLah015k5dauSZ07gdVA7bAY+ZtWDo=",
+      "name" : "ciphertext_altered"
+    },
+    {
+      "description" : "an authentic ping at counter 0, then confirm at counter 1: the first frame is not confirm",
+      "expect" : "reject_first_frame_not_confirm",
+      "expected_counter" : 0,
+      "frames" : [
+        "AAAAAAAAAACy/lJ2ZMotLnV8ET4rx7ilgCpiJCjA7FBt62kQmiBK",
+        "AAAAAAAAAAEF4flsKlSbrY0x3wRot8YQvwpuyAPaVJlR+w3DbMN+wW/l"
+      ],
+      "key" : "CrqYLTzjapmczqLah015k5dauSZ07gdVA7bAY+ZtWDo=",
+      "name" : "confirm_not_at_counter_0"
     }
   ]
 }
