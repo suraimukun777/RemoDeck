@@ -7,6 +7,7 @@ import 'package:remodeck/services/settings_store.dart';
 import 'package:remodeck/widgets/action_bar.dart';
 import 'package:remodeck/widgets/clipboard_sheet.dart';
 import 'package:remodeck/widgets/connection_indicator.dart';
+import 'package:remodeck/widgets/live_keyboard.dart';
 import 'package:remodeck/widgets/media_sheet.dart';
 import 'package:remodeck/widgets/shortcuts_sheet.dart';
 import 'package:remodeck/widgets/trackpad.dart';
@@ -19,16 +20,12 @@ class ControlScreen extends StatefulWidget {
     required this.settings,
     required this.onOpenSettings,
     required this.trackpadTouching,
-    this.onOpenKeyboard,
   });
 
   final RemoteSession session;
   final SettingsStore settings;
   final VoidCallback onOpenSettings;
   final ValueNotifier<bool> trackpadTouching;
-
-  /// Wired by Task 7 (live keyboard). Until then the button does nothing.
-  final VoidCallback? onOpenKeyboard;
 
   @override
   State<ControlScreen> createState() => _ControlScreenState();
@@ -39,6 +36,9 @@ class _ControlScreenState extends State<ControlScreen> {
   final _lastFromMac = ValueNotifier<String?>(null);
   StreamSubscription<SessionStatus>? _statusSub;
   StreamSubscription<String>? _clipSub;
+
+  /// Live keyboard shown under the trackpad (the trackpad shrinks).
+  bool _keyboardOpen = false;
 
   @override
   void initState() {
@@ -112,8 +112,9 @@ class _ControlScreenState extends State<ControlScreen> {
                 ),
               ),
             ),
+            if (_keyboardOpen) LiveKeyboard(onMessage: _send),
             ActionBar(
-              onKeyboard: widget.onOpenKeyboard ?? () {},
+              onKeyboard: () => setState(() => _keyboardOpen = !_keyboardOpen),
               onShortcuts: () => _sheet(
                 (_) => ShortcutsSheet(os: _status.macOs, onMessage: _send),
               ),

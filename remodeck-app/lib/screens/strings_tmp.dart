@@ -90,3 +90,21 @@ const kShortcutLabels = <String, String>{
   'desktop_right': '右のデスクトップ',
   'mission_control': 'Mission Control',
 };
+
+// Live keyboard
+const kLiveKeyboardHint = '入力した文字はすぐ Mac に送られます';
+
+/// Accessory bar key labels, keyed by PROTOCOL §6.3 key name.
+const kAccessoryKeyLabels = <String, String>{
+  'esc': 'esc',
+  'tab': 'tab',
+  'cmd': '⌘',
+  'opt': '⌥',
+  'ctrl': '⌃',
+  'shift': '⇧',
+  'left': '←',
+  'up': '↑',
+  'down': '↓',
+  'right': '→',
+  'backspace': '⌫',
+};

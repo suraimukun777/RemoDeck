@@ -8,6 +8,7 @@ import 'package:remodeck/screens/control_screen.dart';
 import 'package:remodeck/screens/strings_tmp.dart';
 import 'package:remodeck/services/remote_session.dart';
 import 'package:remodeck/services/settings_store.dart';
+import 'package:remodeck/widgets/trackpad.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class FakeSession implements RemoteSession {
@@ -123,6 +124,37 @@ void main() {
     await settings.setSensitivity(2.0);
     final after = await moveDx();
     expect(after, closeTo(before * 2, 0.001));
+  });
+
+  testWidgets('keyboard button toggles the live keyboard; trackpad stays',
+      (t) async {
+    await pump(t);
+    expect(find.byKey(const Key('live_input')), findsNothing);
+    final fullHeight = t.getSize(find.byType(Trackpad)).height;
+
+    await t.tap(find.byKey(const Key('action_keyboard')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('live_input')), findsOneWidget);
+    expect(t.testTextInput.isVisible, isTrue);
+    // Simulate the iPhone keyboard taking the bottom of the screen.
+    t.view.viewInsets = const FakeViewPadding(bottom: 300 * 3);
+    await t.pumpAndSettle();
+    final shrunk = t.getSize(find.byType(Trackpad)).height;
+    expect(shrunk, lessThan(fullHeight));
+    expect(shrunk, greaterThan(120), reason: 'trackpad still usable');
+    expect(t.takeException(), isNull);
+
+    t.testTextInput.updateEditingValue(const TextEditingValue(
+      text: '\u200Bx',
+      selection: TextSelection.collapsed(offset: 2),
+    ));
+    await t.pump();
+    expect(session.sent.last, {'type': 'text_input', 'text': 'x'});
+
+    t.view.resetViewInsets();
+    await t.tap(find.byKey(const Key('action_keyboard')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('live_input')), findsNothing);
   });
 
   testWidgets('banner shows when accessibility permission missing', (t) async {
