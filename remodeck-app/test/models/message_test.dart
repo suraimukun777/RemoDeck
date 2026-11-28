@@ -83,11 +83,17 @@ void main() {
       expect(json['text'], 'copied text');
     });
 
-    test('auth creates correct JSON', () {
-      final msg = RemoDeckMessage.auth('1234');
-      final json = jsonDecode(msg.toJson());
-      expect(json['type'], 'auth');
-      expect(json['pin'], '1234');
+    test('takeover creates correct JSON', () {
+      final msg = RemoDeckMessage.takeover();
+      expect(jsonDecode(msg.toJson()), {'type': 'takeover'});
+      expect(msg.type, 'takeover');
+    });
+
+    test('type and text getters', () {
+      final msg = RemoDeckMessage.clipboardSync('hi');
+      expect(msg.type, 'clipboard_sync');
+      expect(msg.text, 'hi');
+      expect(RemoDeckMessage.ping().text, isNull);
     });
 
     test('ping creates correct JSON', () {
@@ -99,7 +105,9 @@ void main() {
 
   group('ServerMessage', () {
     test('parses connected message', () {
-      final msg = ServerMessage.fromJson('{"type":"connected","hostname":"MacBook","os":"macos"}');
+      final msg = ServerMessage.fromJson(
+        '{"type":"connected","hostname":"MacBook","os":"macos"}',
+      );
       expect(msg.type, 'connected');
       expect(msg.hostname, 'MacBook');
       expect(msg.os, 'macos');
@@ -111,13 +119,17 @@ void main() {
     });
 
     test('parses error', () {
-      final msg = ServerMessage.fromJson('{"type":"error","message":"bad pin"}');
+      final msg = ServerMessage.fromJson(
+        '{"type":"error","message":"bad pin"}',
+      );
       expect(msg.type, 'error');
       expect(msg.error, 'bad pin');
     });
 
     test('parses clipboard_sync', () {
-      final msg = ServerMessage.fromJson('{"type":"clipboard_sync","text":"from pc"}');
+      final msg = ServerMessage.fromJson(
+        '{"type":"clipboard_sync","text":"from pc"}',
+      );
       expect(msg.type, 'clipboard_sync');
       expect(msg.clipboardText, 'from pc');
     });

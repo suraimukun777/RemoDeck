@@ -1,16 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:remodeck/services/websocket_service.dart';
+import 'package:remodeck/services/remote_session.dart';
 
 /// Pill-shaped badge showing the current connection status.
 class ConnectionIndicator extends StatelessWidget {
-  final ConnectionStatus status;
+  final SessionState status;
   final VoidCallback? onTap;
 
-  const ConnectionIndicator({
-    super.key,
-    required this.status,
-    this.onTap,
-  });
+  const ConnectionIndicator({super.key, required this.status, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -62,27 +58,29 @@ class ConnectionIndicator extends StatelessWidget {
     );
   }
 
-  _StatusConfig _configFor(ConnectionStatus status) {
+  _StatusConfig _configFor(SessionState status) {
     switch (status) {
-      case ConnectionStatus.connected:
+      case SessionState.connected:
         return _StatusConfig(
           color: const Color(0xFF22C55E),
           label: 'Connected',
           showSpinner: false,
         );
-      case ConnectionStatus.connecting:
+      case SessionState.connecting:
+      case SessionState.awaitingApproval:
         return _StatusConfig(
           color: const Color(0xFFF59E0B),
           label: 'Connecting',
           showSpinner: true,
         );
-      case ConnectionStatus.authenticating:
+      case SessionState.reconnecting:
         return _StatusConfig(
           color: const Color(0xFFF59E0B),
-          label: 'Authenticating',
+          label: 'Reconnecting',
           showSpinner: true,
         );
-      case ConnectionStatus.disconnected:
+      case SessionState.idle:
+      case SessionState.failed:
         return _StatusConfig(
           color: const Color(0xFFEF4444),
           label: 'Disconnected',

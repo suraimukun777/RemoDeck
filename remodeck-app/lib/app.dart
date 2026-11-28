@@ -2,7 +2,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:remodeck/services/websocket_service.dart';
+import 'package:remodeck/services/discovery_service.dart';
+import 'package:remodeck/services/identity_store.dart';
+import 'package:remodeck/services/paired_mac_store.dart';
+import 'package:remodeck/services/remote_session.dart';
 import 'package:remodeck/services/connection_store.dart';
 import 'package:remodeck/services/settings_store.dart';
 import 'package:remodeck/services/pro_service.dart';
@@ -24,7 +27,15 @@ class RemoDeckApp extends StatefulWidget {
 }
 
 class _RemoDeckAppState extends State<RemoDeckApp> {
-  late final WebSocketService _wsService;
+  // Single shared instances (IdentityStore / PairedMacStore serialize per
+  // instance).
+  static final _kv = FlutterSecureKV();
+  final _identity = IdentityStore(_kv);
+  final _pairedMacs = PairedMacStore(_kv);
+  late final RemoteSession _session;
+  StreamSubscription<SessionStatus>? _sessionSub;
+  SessionStatus _lastStatus = SessionStatus.idle;
+  bool _busyDialogShowing = false;
   late final ConnectionStore _connectionStore;
   late final SettingsStore _settingsStore;
   late final ProService _proService;
@@ -33,7 +44,6 @@ class _RemoDeckAppState extends State<RemoDeckApp> {
   StreamSubscription<void>? _timerSub;
 
   bool _isConnected = false;
-  bool _showingPinDialog = false;
   bool _usageTimerStarted = false;
   bool _usageGateShowing = false;
   bool _awaitingGatePurchase = false;
@@ -46,7 +56,11 @@ class _RemoDeckAppState extends State<RemoDeckApp> {
   @override
   void initState() {
     super.initState();
-    _wsService = WebSocketService();
+    _session = RemoteSession(
+      identity: _identity,
+      paired: _pairedMacs,
+      connect: connectWebSocket,
+    );
     _connectionStore = ConnectionStore(widget.prefs);
     _settingsStore = SettingsStore(widget.prefs);
     _proService = ProService(widget.prefs);
@@ -58,9 +72,9 @@ class _RemoDeckAppState extends State<RemoDeckApp> {
         _purchaseService!.statusStream.listen((status) {
           final ctx = navigatorKey.currentContext;
           if (ctx != null) {
-            ScaffoldMessenger.of(ctx).showSnackBar(
-              SnackBar(content: Text(status)),
-            );
+            ScaffoldMessenger.of(
+              ctx,
+            ).showSnackBar(SnackBar(content: Text(status)));
             if (_proService.isPro) {
               _awaitingGatePurchase = false;
               _adService?.dispose();
@@ -96,74 +110,116 @@ class _RemoDeckAppState extends State<RemoDeckApp> {
       }
     }
 
-    // Listen for auth_required messages to show PIN dialog
-    _wsService.messageStream.listen(_handleServerMessage);
-
-    // Listen for connection status changes
-    _wsService.statusStream.listen((status) {
-      if (status == ConnectionStatus.connected && !_isConnected) {
-        setState(() => _isConnected = true);
-        // Start the 15-minute usage timer on first connection (non-Pro only)
-        if (!_proService.isPro && !_usageTimerStarted) {
-          _usageTimerStarted = true;
-          _adService?.startUsageTimer();
-        }
-      } else if (status == ConnectionStatus.disconnected && _isConnected) {
-        // Connection dropped — stay on HomeScreen, show reconnecting state
-        // Don't go back to ConnectScreen (auto-reconnect will handle it)
-        setState(() {});
-      }
-    });
+    _sessionSub = _session.status.listen(_onSessionStatus);
   }
 
-  void _handleServerMessage(serverMsg) {
-    if (serverMsg.type == 'auth_required') {
-      _showPinDialog();
-    } else if (serverMsg.type == 'error') {
-      final ctx = navigatorKey.currentContext;
-      if (ctx != null) {
-        ScaffoldMessenger.of(ctx).showSnackBar(
-          SnackBar(
-            content: Text(serverMsg.error ?? 'Connection error'),
-            backgroundColor: const Color(0xFFEF4444),
-          ),
-        );
+  /// Interim adapter until Task 5 (pairing screen / connect list) and Task 6
+  /// (control screen) replace this.
+  void _onSessionStatus(SessionStatus status) {
+    final prev = _lastStatus;
+    _lastStatus = status;
+    final ctx = navigatorKey.currentContext;
+    if (status.state == SessionState.connected && !_isConnected) {
+      setState(() => _isConnected = true);
+      // Start the 15-minute usage timer on first connection (non-Pro only)
+      if (!_proService.isPro && !_usageTimerStarted) {
+        _usageTimerStarted = true;
+        _adService?.startUsageTimer();
       }
-    }
-  }
-
-  Future<void> _showPinDialog() async {
-    // Prevent showing multiple PIN dialogs
-    if (_showingPinDialog) return;
-    _showingPinDialog = true;
-
-    final context = navigatorKey.currentContext;
-    if (context == null) {
-      _showingPinDialog = false;
-      return;
-    }
-    final pin = await showDialog<String>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const PinDialog(),
-    );
-    _showingPinDialog = false;
-
-    if (pin != null && pin.length == 4) {
-      _wsService.authenticate(pin);
-    } else {
-      _wsService.disconnect();
+    } else if ((status.state == SessionState.failed ||
+            status.state == SessionState.idle) &&
+        _isConnected) {
       setState(() => _isConnected = false);
     }
+    if (ctx == null) return;
+    if (status.sas != null && status.sas != prev.sas) {
+      final c = status.sas!;
+      _snack(
+        ctx,
+        'Approve on your Mac: ${c.substring(0, 3)} ${c.substring(3)}',
+      );
+    }
+    if (status.failure != null &&
+        status.failure != prev.failure &&
+        status.state != SessionState.connected) {
+      _snack(ctx, 'Connection: ${status.failure!.name}', error: true);
+    }
+    if (status.busyHolder != null && prev.busyHolder == null) {
+      _showBusyDialog(ctx, status.busyHolder!);
+    }
   }
 
+  void _snack(BuildContext ctx, String text, {bool error = false}) {
+    ScaffoldMessenger.of(ctx).showSnackBar(
+      SnackBar(
+        content: Text(text),
+        backgroundColor: error ? const Color(0xFFEF4444) : null,
+      ),
+    );
+  }
+
+  Future<void> _showBusyDialog(BuildContext ctx, String holder) async {
+    if (_busyDialogShowing) return;
+    _busyDialogShowing = true;
+    final take = await showDialog<bool>(
+      context: ctx,
+      builder:
+          (dialogContext) => AlertDialog(
+            content: Text('$holder is in use. Switch to this iPhone?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Switch'),
+              ),
+            ],
+          ),
+    );
+    _busyDialogShowing = false;
+    if (take == true) {
+      _session.takeover();
+    } else {
+      _session.disconnect();
+    }
+  }
+
+  /// Interim: a manual / QR / history URL. A Mac already paired at that id
+  /// (or host:port) is resumed, otherwise a new pairing starts.
   void _onConnect(String url) async {
     await _connectionStore.saveConnection(url);
-    _wsService.connect(url);
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.host.isEmpty || !uri.hasPort) return;
+    final id = uri.queryParameters['id'];
+    final at = MacEndpoint(
+      name: uri.host,
+      host: uri.host,
+      port: uri.port,
+      id: id,
+    );
+    PairedMac? known;
+    try {
+      for (final m in await _pairedMacs.all()) {
+        if ((id != null && m.id == id) ||
+            (id == null && m.lastHost == at.host && m.lastPort == at.port)) {
+          known = m;
+          break;
+        }
+      }
+    } on FormatException {
+      known = null;
+    }
+    if (known != null) {
+      _session.resume(known, at);
+    } else {
+      _session.pair(at);
+    }
   }
 
   void _onDisconnect() {
-    _wsService.disconnect();
+    _session.disconnect();
     setState(() => _isConnected = false);
   }
 
@@ -178,27 +234,28 @@ class _RemoDeckAppState extends State<RemoDeckApp> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => PopScope(
-        canPop: false,
-        child: UsageTimerDialog(
-          onWatchAd: () async {
-            Navigator.of(dialogContext).pop();
-            _usageGateShowing = false;
-            await _adService?.showInterstitial();
-            _adService?.startUsageTimer();
-          },
-          onUpgradePro: () {
-            Navigator.of(dialogContext).pop();
-            _usageGateShowing = false;
-            if (_purchaseService == null) {
-              _showUsageTimerDialog();
-              return;
-            }
-            _awaitingGatePurchase = true;
-            _purchaseService!.buyPro();
-          },
-        ),
-      ),
+      builder:
+          (dialogContext) => PopScope(
+            canPop: false,
+            child: UsageTimerDialog(
+              onWatchAd: () async {
+                Navigator.of(dialogContext).pop();
+                _usageGateShowing = false;
+                await _adService?.showInterstitial();
+                _adService?.startUsageTimer();
+              },
+              onUpgradePro: () {
+                Navigator.of(dialogContext).pop();
+                _usageGateShowing = false;
+                if (_purchaseService == null) {
+                  _showUsageTimerDialog();
+                  return;
+                }
+                _awaitingGatePurchase = true;
+                _purchaseService!.buyPro();
+              },
+            ),
+          ),
     );
   }
 
@@ -207,7 +264,8 @@ class _RemoDeckAppState extends State<RemoDeckApp> {
     _timerSub?.cancel();
     _adService?.dispose();
     _purchaseService?.dispose();
-    _wsService.dispose();
+    _sessionSub?.cancel();
+    _session.dispose();
     super.dispose();
   }
 
@@ -224,36 +282,36 @@ class _RemoDeckAppState extends State<RemoDeckApp> {
           surface: _surface,
           primary: _primary,
         ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: _surface,
-          elevation: 0,
-        ),
+        appBarTheme: const AppBarTheme(backgroundColor: _surface, elevation: 0),
       ),
-      home: _isConnected
-          ? HomeScreen(
-              wsService: _wsService,
-              settingsStore: _settingsStore,
-              proService: _proService,
-              onDisconnect: _onDisconnect,
-              onOpenSettings: () {
-                navigatorKey.currentState?.push(
-                  MaterialPageRoute(
-                    builder: (_) => SettingsScreen(
-                      settingsStore: _settingsStore,
-                      proService: _proService,
-                      purchaseService: _purchaseService,
+      home:
+          _isConnected
+              ? HomeScreen(
+                session: _session,
+                settingsStore: _settingsStore,
+                proService: _proService,
+                onDisconnect: _onDisconnect,
+                onOpenSettings: () {
+                  navigatorKey.currentState?.push(
+                    MaterialPageRoute(
+                      builder:
+                          (_) => SettingsScreen(
+                            settingsStore: _settingsStore,
+                            proService: _proService,
+                            purchaseService: _purchaseService,
+                          ),
                     ),
-                  ),
-                );
-              },
-            )
-          : ConnectScreen(
-              connectionStore: _connectionStore,
-              proService: _proService,
-              onConnect: _onConnect,
-            ),
+                  );
+                },
+              )
+              : ConnectScreen(
+                connectionStore: _connectionStore,
+                proService: _proService,
+                onConnect: _onConnect,
+              ),
       routes: {
-        '/settings': (_) => SettingsScreen(
+        '/settings':
+            (_) => SettingsScreen(
               settingsStore: _settingsStore,
               proService: _proService,
               purchaseService: _purchaseService,

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:remodeck/models/message.dart';
-import 'package:remodeck/services/websocket_service.dart';
+import 'package:remodeck/services/remote_session.dart';
 import 'package:remodeck/services/settings_store.dart';
 import 'package:remodeck/services/pro_service.dart';
 import 'package:remodeck/widgets/trackpad.dart';
@@ -12,7 +12,7 @@ import 'package:remodeck/widgets/connection_indicator.dart';
 
 /// Home screen — main interaction surface with bottom navigation.
 class HomeScreen extends StatefulWidget {
-  final WebSocketService wsService;
+  final RemoteSession session;
   final SettingsStore settingsStore;
   final ProService proService;
   final VoidCallback onDisconnect;
@@ -20,7 +20,7 @@ class HomeScreen extends StatefulWidget {
 
   const HomeScreen({
     super.key,
-    required this.wsService,
+    required this.session,
     required this.settingsStore,
     required this.proService,
     required this.onDisconnect,
@@ -34,9 +34,9 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _currentTab = 0;
   String? _lastClipboardText;
-  ConnectionStatus _connectionStatus = ConnectionStatus.connected;
-  StreamSubscription<ServerMessage>? _messageSub;
-  StreamSubscription<ConnectionStatus>? _statusSub;
+  SessionState _connectionStatus = SessionState.connected;
+  StreamSubscription<String>? _messageSub;
+  StreamSubscription<SessionStatus>? _statusSub;
 
   // Design tokens
   static const _background = Color(0xFF0F1117);
@@ -48,16 +48,14 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _connectionStatus = widget.wsService.status;
+    _connectionStatus = widget.session.current.state;
 
-    _messageSub = widget.wsService.messageStream.listen((msg) {
-      if (msg.type == 'clipboard_sync' && msg.clipboardText != null) {
-        setState(() => _lastClipboardText = msg.clipboardText);
-      }
+    _messageSub = widget.session.clipboardFromMac.listen((text) {
+      setState(() => _lastClipboardText = text);
     });
 
-    _statusSub = widget.wsService.statusStream.listen((status) {
-      setState(() => _connectionStatus = status);
+    _statusSub = widget.session.status.listen((status) {
+      setState(() => _connectionStatus = status.state);
       // Don't call onDisconnect here — auto-reconnect handles connection drops.
       // User explicitly disconnects via the ConnectionIndicator button.
     });
@@ -71,7 +69,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _sendMessage(String jsonMessage) {
-    widget.wsService.sendRaw(jsonMessage);
+    widget.session.send(RemoDeckMessage.fromJsonString(jsonMessage));
   }
 
   List<Widget> _buildTabs() {
@@ -80,12 +78,8 @@ class _HomeScreenState extends State<HomeScreen> {
         onMessage: _sendMessage,
         sensitivity: widget.settingsStore.sensitivity,
       ),
-      KeyboardPanel(
-        onMessage: _sendMessage,
-        isPro: widget.proService.isPro,
-      ),
-      if (widget.proService.isPro)
-        MediaPanel(onMessage: _sendMessage),
+      KeyboardPanel(onMessage: _sendMessage, isPro: widget.proService.isPro),
+      if (widget.proService.isPro) MediaPanel(onMessage: _sendMessage),
       ClipboardPanel(
         onMessage: _sendMessage,
         lastReceivedText: _lastClipboardText,
@@ -149,10 +143,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: Padding(
         padding: const EdgeInsets.all(8),
-        child: IndexedStack(
-          index: tabIndex,
-          children: tabs,
-        ),
+        child: IndexedStack(index: tabIndex, children: tabs),
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: tabIndex,
