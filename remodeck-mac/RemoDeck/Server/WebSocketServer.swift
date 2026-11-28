@@ -63,6 +63,12 @@ final class WebSocketServer {
             guard let self else { return }
             self.queue.async {
                 guard self.running else { return }
+                // A healthy listener keeps its port (and Bonjour advert); restarting it would race the
+                // asynchronous cancel into EADDRINUSE on 8765 and a random port.
+                guard ListenerPolicy.shouldRestartOnWake(self.listener.map { Self.like($0.state) }) else {
+                    NSLog("RemoDeck: woke from sleep, listener still ready")
+                    return
+                }
                 NSLog("RemoDeck: woke from sleep, restarting listener")
                 self.requestedPort = ListenerPolicy.defaultPort
                 self.consecutiveFailures = 0
@@ -118,7 +124,15 @@ final class WebSocketServer {
         let port = requestedPort
         setStatus(.starting)
 
-        let params = NWParameters.tcp
+        // §2 liveness: a phone that vanished (Wi-Fi loss, sleep) is detected in ~11s instead of holding
+        // its session until the OS gives up. Accepted connections inherit these TCP options.
+        let tcp = NWProtocolTCP.Options()
+        tcp.enableKeepalive = true
+        tcp.keepaliveIdle = ListenerPolicy.keepaliveIdle
+        tcp.keepaliveInterval = ListenerPolicy.keepaliveInterval
+        tcp.keepaliveCount = ListenerPolicy.keepaliveCount
+        tcp.noDelay = true   // small, latency-sensitive input frames
+        let params = NWParameters(tls: nil, tcp: tcp)
         let ws = NWProtocolWebSocket.Options()
         ws.autoReplyPing = true
         ws.maximumMessageSize = FrameCipher.maxFrameBytes   // §2: larger frames close the connection

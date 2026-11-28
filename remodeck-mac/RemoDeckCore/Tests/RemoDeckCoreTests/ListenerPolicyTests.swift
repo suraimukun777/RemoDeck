@@ -29,4 +29,19 @@ final class ListenerPolicyTests: XCTestCase {
         XCTAssertEqual(ListenerPolicy.nextAction(after: .ready, port: 8765), ListenerAction.none)
         XCTAssertEqual(ListenerPolicy.nextAction(after: .setup, port: 8765), ListenerAction.none)
     }
+
+    func test_wakeRestartsOnlyAListenerThatIsNotReady() {
+        // Cancel is asynchronous: restarting a healthy listener races 8765 into EADDRINUSE and a random port.
+        XCTAssertFalse(ListenerPolicy.shouldRestartOnWake(.ready))
+        XCTAssertTrue(ListenerPolicy.shouldRestartOnWake(nil))
+        XCTAssertTrue(ListenerPolicy.shouldRestartOnWake(.setup))
+        XCTAssertTrue(ListenerPolicy.shouldRestartOnWake(.waiting(.other("x"))))
+        XCTAssertTrue(ListenerPolicy.shouldRestartOnWake(.failed(.addressInUse)))
+        XCTAssertTrue(ListenerPolicy.shouldRestartOnWake(.cancelled))
+    }
+
+    func test_keepaliveDetectsDeadPeerWithinAbout11s() {
+        let total = ListenerPolicy.keepaliveIdle + ListenerPolicy.keepaliveInterval * ListenerPolicy.keepaliveCount
+        XCTAssertEqual(total, 11)
+    }
 }
