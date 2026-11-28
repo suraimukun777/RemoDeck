@@ -36,14 +36,15 @@
 - **Border:** #2A2E3B
 - **Primary:** #3B82F6 -- electric blue. Means "active", "connected", "interactive"
 - **Primary Dim:** #2563EB -- pressed/hover state
+- **Primary Fill:** #2563EB -- background of filled buttons / selected keys under white text (#3B82F6 under white is only 3.68:1)
 - **Primary Glow:** rgba(59, 130, 246, 0.15) -- subtle glow behind primary elements
 - **Text:** #E2E8F0
-- **Text Muted:** #64748B
-- **Text Dim:** #475569
+- **Text Muted:** #8B98AD (raised from #64748B for AA)
+- **Text Dim:** #7C8AA0 (raised from #475569; hints such as the live-keyboard hint carry information)
 - **Semantic:**
   - Connected/Success: #22C55E
   - Warning/Connecting: #F59E0B
-  - Disconnected/Error: #EF4444
+  - Disconnected/Error: #F87171 (raised from #EF4444, which was 4.47:1 on Surface)
   - Info: #3B82F6 (same as primary)
 - **Dark mode:** Dark first. Light mode ships in v1 (Settings → 表示 / Appearance: 自動 (System) / ライト / ダーク; 自動 follows the iPhone).
 - **Light mode (v1):** Same Industrial/Premium direction -- cool slate neutrals, white panels. Primary and semantic colors use darker light-only shades so every text pair meets WCAG AA 4.5:1 (dark keeps the values above).
@@ -54,11 +55,12 @@
   - Text: #0F172A
   - Text Muted: #526075
   - Text Secondary (small captions): #334155 (dark: #94A3B8)
-  - Text Dim (hints): #5F6B7E (dark: #475569)
-  - Primary: #2563EB, Primary Dim: #1D4ED8 (dark: #3B82F6 / #2563EB)
-  - Success: #15803D, Warning: #B45309, Error: #B91C1C (dark: #22C55E / #F59E0B / #EF4444)
+  - Text Dim (hints): #5F6B7E (dark: #7C8AA0)
+  - Primary: #2563EB, Primary Dim: #1D4ED8, Primary Fill: #2563EB (dark: #3B82F6 / #2563EB / #2563EB)
+  - Success: #15803D, Warning: #B45309, Error: #B91C1C (dark: #22C55E / #F59E0B / #F87171)
   - Trackpad gradient: #FFFFFF → #E9EDF4 (dark: #1E2230 → #1A1D27), border primary at 18% (dark 8%)
   - WCAG contrast (light, all ≥ 4.5:1, asserted in `test/theme_test.dart`): Text on Background 16.36:1 / on Surface 17.85:1; Text Muted 5.85 / 6.39; Text Secondary 9.49 / 10.35; Text Dim 4.94 / 5.40; Primary 4.74 / 5.17; Primary Dim 6.14 / 6.70; Error 5.93 / 6.47; Warning 4.60 / 5.02; Success 4.60 / 5.02. White on Primary 5.17:1, on Primary Dim 6.70:1, on the error SnackBar fill (#B91C1C) 6.47:1.
+  - WCAG contrast (dark, all ≥ 4.5:1, asserted in `test/theme_test.dart`), on Background / Surface: Text 15.31 / 13.64; Text Muted 6.46 / 5.76; Text Secondary 7.36 / 6.56; Text Dim 5.39 / 4.80; Primary 5.13 / 4.57; Success 8.28 / 7.38; Warning 8.79 / 7.83; Error 6.82 / 6.08. White on Primary Fill (#2563EB) 5.17:1, on the error SnackBar fill 6.47:1. No dark token is decorative-only: every text color is AA.
 - **Tokens in code:** `RemoDeckColors` (`remodeck-app/lib/theme.dart`), a ThemeExtension read with `RemoDeckColors.of(context)`; no widget hardcodes colors.
 
 ## Spacing
@@ -103,6 +105,7 @@
 | Date | Decision | Rationale |
 |------|----------|-----------|
 | 2026-04-05 | Dark mode first | Competitors are all light-first. Dark reduces screen glare during PC use and creates premium feel. |
+| 2026-11-28 | Dark AA pass: Text Muted #8B98AD, Text Dim #7C8AA0, Error #F87171, filled buttons on Primary Fill #2563EB | Final review I6: dark muted/hint text and white-on-#3B82F6 fills were below 4.5:1. |
 | 2026-11-28 | Light mode added in v1 (System / Light / Dark), darker light-only primary + status shades | Owner request; light palette keeps the cool-slate premium feel and meets WCAG AA 4.5:1 for all text (ruling B8). |
 | 2026-11-28 | Japanese + English UI, every label single-line at 375pt | Enforced by `test/layout/no_wrap_test.dart` (ja/en, 375x667). |
 | 2026-04-05 | Electric blue (#3B82F6) as sole accent | Blue = connected/active. Restrained palette keeps focus on the control surface. |

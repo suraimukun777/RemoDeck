@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 /// RemoDeck design tokens (see DESIGN.md → Color).
 ///
-/// Dark is the DESIGN.md palette as-is; light keeps the same cool-slate
+/// Dark is the DESIGN.md palette (muted/dim/error raised for AA); light keeps the same cool-slate
 /// "Industrial/Premium" direction with darker light-only primary and status
 /// shades so every text pair meets WCAG AA (4.5:1).
 @immutable
@@ -14,6 +14,7 @@ class RemoDeckColors extends ThemeExtension<RemoDeckColors> {
     required this.border,
     required this.primary,
     required this.primaryDim,
+    required this.primaryFill,
     required this.text,
     required this.textMuted,
     required this.textSecondary,
@@ -31,13 +32,17 @@ class RemoDeckColors extends ThemeExtension<RemoDeckColors> {
   final Color border;
   final Color primary;
   final Color primaryDim;
+
+  /// Filled buttons / selected chips carrying [onPrimary] text (>= 4.5:1).
+  final Color primaryFill;
   final Color text;
   final Color textMuted;
 
   /// Small secondary labels (action bar captions).
   final Color textSecondary;
 
-  /// Placeholder / hint text.
+  /// Hint text (still information-carrying: >= 4.5:1 on background and
+  /// surface).
   final Color textDim;
   final Color success;
   final Color warning;
@@ -63,13 +68,15 @@ class RemoDeckColors extends ThemeExtension<RemoDeckColors> {
     border: Color(0xFF2A2E3B),
     primary: Color(0xFF3B82F6),
     primaryDim: Color(0xFF2563EB),
+    // #3B82F6 under white text is only 3.68:1; fills use the dim shade.
+    primaryFill: Color(0xFF2563EB),
     text: Color(0xFFE2E8F0),
-    textMuted: Color(0xFF64748B),
+    textMuted: Color(0xFF8B98AD),
     textSecondary: Color(0xFF94A3B8),
-    textDim: Color(0xFF475569),
+    textDim: Color(0xFF7C8AA0),
     success: Color(0xFF22C55E),
     warning: Color(0xFFF59E0B),
-    error: Color(0xFFEF4444),
+    error: Color(0xFFF87171),
     trackpadTop: Color(0xFF1E2230),
     trackpadBottom: Color(0xFF1A1D27),
   );
@@ -83,6 +90,7 @@ class RemoDeckColors extends ThemeExtension<RemoDeckColors> {
     // surface, and with white text on top (WCAG AA, see DESIGN.md).
     primary: Color(0xFF2563EB),
     primaryDim: Color(0xFF1D4ED8),
+    primaryFill: Color(0xFF2563EB),
     text: Color(0xFF0F172A),
     textMuted: Color(0xFF526075),
     textSecondary: Color(0xFF334155),
@@ -109,6 +117,7 @@ class RemoDeckColors extends ThemeExtension<RemoDeckColors> {
     Color? border,
     Color? primary,
     Color? primaryDim,
+    Color? primaryFill,
     Color? text,
     Color? textMuted,
     Color? textSecondary,
@@ -125,6 +134,7 @@ class RemoDeckColors extends ThemeExtension<RemoDeckColors> {
     border: border ?? this.border,
     primary: primary ?? this.primary,
     primaryDim: primaryDim ?? this.primaryDim,
+    primaryFill: primaryFill ?? this.primaryFill,
     text: text ?? this.text,
     textMuted: textMuted ?? this.textMuted,
     textSecondary: textSecondary ?? this.textSecondary,
@@ -147,6 +157,7 @@ class RemoDeckColors extends ThemeExtension<RemoDeckColors> {
       border: l(border, other.border),
       primary: l(primary, other.primary),
       primaryDim: l(primaryDim, other.primaryDim),
+      primaryFill: l(primaryFill, other.primaryFill),
       text: l(text, other.text),
       textMuted: l(textMuted, other.textMuted),
       textSecondary: l(textSecondary, other.textSecondary),
@@ -166,6 +177,7 @@ class RemoDeckColors extends ThemeExtension<RemoDeckColors> {
     border,
     primary,
     primaryDim,
+    primaryFill,
     text,
     textMuted,
     textSecondary,
@@ -234,6 +246,18 @@ ThemeData buildTheme(Brightness b) {
       backgroundColor: c.background,
       modalBackgroundColor: c.background,
       surfaceTintColor: Colors.transparent,
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: c.primaryFill,
+        foregroundColor: c.onPrimary,
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: c.primaryFill,
+        foregroundColor: c.onPrimary,
+      ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: c.surface,

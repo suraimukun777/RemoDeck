@@ -93,10 +93,12 @@ void main() {
     expect(d.primary, const Color(0xFF3B82F6));
     expect(d.primaryDim, const Color(0xFF2563EB));
     expect(d.text, const Color(0xFFE2E8F0));
-    expect(d.textMuted, const Color(0xFF64748B));
+    expect(d.textMuted, const Color(0xFF8B98AD));
+    expect(d.textDim, const Color(0xFF7C8AA0));
+    expect(d.primaryFill, const Color(0xFF2563EB));
     expect(d.success, const Color(0xFF22C55E));
     expect(d.warning, const Color(0xFFF59E0B));
-    expect(d.error, const Color(0xFFEF4444));
+    expect(d.error, const Color(0xFFF87171));
     expect(l.background, isNot(d.background));
   });
 
@@ -131,6 +133,52 @@ void main() {
       });
     }
   });
+
+  group('dark palette meets WCAG AA (4.5:1) for normal text', () {
+    const d = RemoDeckColors.dark;
+    final bgs = {'background': d.background, 'surface': d.surface};
+    final fgs = {
+      'text': d.text,
+      'textMuted': d.textMuted,
+      'textSecondary': d.textSecondary,
+      'textDim': d.textDim,
+      'primary': d.primary,
+      'error': d.error,
+      'warning': d.warning,
+      'success': d.success,
+    };
+    for (final f in fgs.entries) {
+      for (final b in bgs.entries) {
+        test('${f.key} on ${b.key}', () {
+          expect(contrast(f.value, b.value), greaterThanOrEqualTo(4.5));
+        });
+      }
+    }
+    for (final fill in {
+      'primaryFill': d.primaryFill,
+      'errorFill': d.errorFill,
+    }.entries) {
+      test('onPrimary on ${fill.key}', () {
+        expect(contrast(d.onPrimary, fill.value), greaterThanOrEqualTo(4.5));
+      });
+    }
+  });
+
+  test('light primaryFill keeps white text >= 4.5:1', () {
+    const l = RemoDeckColors.light;
+    expect(contrast(l.onPrimary, l.primaryFill), greaterThanOrEqualTo(4.5));
+  });
+
+  for (final b in Brightness.values) {
+    test('filled buttons use primaryFill ($b)', () {
+      final theme = buildTheme(b);
+      final c = theme.extension<RemoDeckColors>()!;
+      final bg = theme.filledButtonTheme.style!.backgroundColor!.resolve({});
+      expect(bg, c.primaryFill);
+      final ebg = theme.elevatedButtonTheme.style!.backgroundColor!.resolve({});
+      expect(ebg, c.primaryFill);
+    });
+  }
 
   testWidgets('system mode follows platformBrightness', (t) async {
     late RemoDeckColors c;

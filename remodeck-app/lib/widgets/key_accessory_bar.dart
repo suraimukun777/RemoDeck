@@ -70,7 +70,7 @@ class KeyAccessoryBar extends StatelessWidget {
       toggled: isMod ? on : null,
       label: name,
       child: Material(
-        color: on ? c.primary : c.surface,
+        color: on ? c.primaryFill : c.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
           side: BorderSide(color: on ? c.primary : c.border),

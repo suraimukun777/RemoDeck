@@ -172,7 +172,7 @@ class _ClipboardSheetState extends State<ClipboardSheet> {
               icon: Icon(buttonIcon, size: 18),
               label: Text(buttonLabel, maxLines: 1, softWrap: false),
               style: ElevatedButton.styleFrom(
-                backgroundColor: _c.primary,
+                backgroundColor: _c.primaryFill,
                 foregroundColor: _c.onPrimary,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),

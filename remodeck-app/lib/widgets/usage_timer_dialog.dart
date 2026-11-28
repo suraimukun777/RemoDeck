@@ -49,7 +49,7 @@ class UsageTimerDialog extends StatelessWidget {
               icon: const Icon(Icons.ad_units),
               label: Text(l.usageGateWatchAd, maxLines: 1, softWrap: false),
               style: ElevatedButton.styleFrom(
-                backgroundColor: c.primary,
+                backgroundColor: c.primaryFill,
                 foregroundColor: c.onPrimary,
                 padding: const EdgeInsets.symmetric(vertical: 12),
               ),
