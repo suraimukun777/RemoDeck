@@ -1,0 +1,332 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:remodeck/screens/connect_screen.dart';
+import 'package:remodeck/screens/pairing_screen.dart';
+import 'package:remodeck/screens/strings_tmp.dart';
+import 'package:remodeck/services/discovery_service.dart';
+import 'package:remodeck/services/identity_store.dart';
+import 'package:remodeck/services/paired_mac_store.dart';
+import 'package:remodeck/services/remote_session.dart';
+import 'package:remodeck/widgets/session_listener.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class FakeBrowser implements BonjourBrowser {
+  final _f = StreamController<MacEndpoint>.broadcast();
+  final _l = StreamController<String>.broadcast();
+  final _e = StreamController<Object>.broadcast();
+  @override
+  Stream<MacEndpoint> get found => _f.stream;
+  @override
+  Stream<String> get lost => _l.stream;
+  @override
+  Stream<Object> get errors => _e.stream;
+  @override
+  Future<void> start() async {}
+  @override
+  Future<void> stop() async {}
+  void emitFound(MacEndpoint e) => _f.add(e);
+  void emitError() => _e.add('boom');
+}
+
+class FakeSession implements RemoteSession {
+  final ctl = StreamController<SessionStatus>.broadcast();
+  SessionStatus cur = SessionStatus.idle;
+  final calls = <String>[];
+  MacEndpoint? pairedAt;
+  @override
+  Stream<SessionStatus> get status => ctl.stream;
+  @override
+  SessionStatus get current => cur;
+  void emit(SessionStatus s) {
+    cur = s;
+    ctl.add(s);
+  }
+
+  @override
+  Future<void> pair(MacEndpoint mac) async {
+    calls.add('pair');
+    pairedAt = mac;
+    emit(SessionStatus(state: SessionState.connecting, macName: mac.name));
+  }
+
+  @override
+  Future<void> resume(PairedMac mac, MacEndpoint at) async {
+    calls.add('resume');
+    emit(SessionStatus(state: SessionState.connecting, macName: mac.name));
+  }
+
+  @override
+  void takeover() => calls.add('takeover');
+  @override
+  void disconnect() {
+    calls.add('disconnect');
+    emit(SessionStatus.idle);
+  }
+
+  @override
+  noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+const idA = 'abcdef0123456789';
+MacEndpoint ep(String name, {String? id = idA, String? v = '1'}) => MacEndpoint(
+  name: name,
+  host: '10.0.0.2',
+  port: 8765,
+  id: id,
+  txtVersion: v,
+);
+
+// The searching spinner never settles; pump a fixed span instead.
+Future<void> settle(WidgetTester t) async {
+  await t.pump();
+  await t.pump(const Duration(milliseconds: 500));
+}
+
+void main() {
+  late FakeBrowser browser;
+  late FakeSession session;
+  late PairedMacStore store;
+  late DiscoveryService discovery;
+  late SharedPreferences prefs;
+  String? opened;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({'local_network_explained': true});
+    prefs = await SharedPreferences.getInstance();
+    browser = FakeBrowser();
+    session = FakeSession();
+    store = PairedMacStore(MemorySecureKV());
+    discovery = DiscoveryService(browser, store, denyAfter: Duration.zero);
+    opened = null;
+  });
+
+  Future<void> pumpFlow(WidgetTester t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: SessionListener(
+          session: session,
+          child: ConnectFlow(
+            session: session,
+            discovery: discovery,
+            paired: store,
+            prefs: prefs,
+            openUrl: (u) async => opened = u,
+          ),
+        ),
+      ),
+    );
+    await t.pump();
+  }
+
+  Future<void> found(WidgetTester t, MacEndpoint e) async {
+    browser.emitFound(e);
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await t.pump();
+  }
+
+  testWidgets('explains local network permission before first browse', (
+    t,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
+    await pumpFlow(t);
+    expect(find.text(kExplainLocalNetwork), findsOneWidget);
+    expect(find.text(kNearbyPcs), findsNothing);
+    await t.tap(find.text(kContinue));
+    await t.pump();
+    await t.pump();
+    expect(find.text(kNearbyPcs), findsOneWidget);
+    expect(prefs.getBool('local_network_explained'), isTrue);
+  });
+
+  testWidgets('lists discovered macs and marks paired ones', (t) async {
+    await t.runAsync(
+      () => store.save(
+        PairedMac(
+          id: idA,
+          name: 'Studio',
+          publicKey: List.filled(32, 1),
+          pairedAt: DateTime.utc(2026),
+        ),
+      ),
+    );
+    await pumpFlow(t);
+    expect(find.text(kNearbyPcs), findsOneWidget);
+    await found(t, ep('Studio'));
+    await found(t, ep('Air', id: '0123456789abcdef'));
+    await found(t, ep('Old', id: 'fedcba9876543210', v: '2'));
+    expect(find.text('Studio'), findsOneWidget);
+    expect(find.text(kPaired), findsOneWidget);
+    expect(find.text(kTapToConnect), findsOneWidget);
+    expect(find.text(kVersionMismatchRow), findsOneWidget);
+    await t.tap(find.text('Old'));
+    await t.pump();
+    expect(session.calls, isEmpty);
+  });
+
+  testWidgets('paired mac tap resumes', (t) async {
+    await t.runAsync(
+      () => store.save(
+        PairedMac(
+          id: idA,
+          name: 'Studio',
+          publicKey: List.filled(32, 1),
+          pairedAt: DateTime.utc(2026),
+        ),
+      ),
+    );
+    await pumpFlow(t);
+    await found(t, ep('Studio'));
+    await t.tap(find.text('Studio'));
+    await t.pump();
+    await t.pump();
+    expect(session.calls, ['resume']);
+  });
+
+  testWidgets('tap unpaired mac → pairing screen with grouped sas "482 913"', (
+    t,
+  ) async {
+    await pumpFlow(t);
+    await found(t, ep('Air'));
+    await t.tap(find.text('Air'));
+    await t.pump();
+    await t.pump();
+    expect(session.calls, ['pair']);
+    session.emit(
+      const SessionStatus(
+        state: SessionState.awaitingApproval,
+        macName: 'Air',
+        sas: '482913',
+      ),
+    );
+    await t.pump();
+    expect(find.byType(PairingScreen), findsOneWidget);
+    expect(find.text(kAllowOnMac), findsOneWidget);
+    expect(find.text('482 913'), findsOneWidget);
+    await t.tap(find.text(kCancel));
+    await t.pump();
+    expect(session.calls.last, 'disconnect');
+    expect(find.byType(PairingScreen), findsNothing);
+  });
+
+  for (final f in [SessionFailure.denied, SessionFailure.timeout]) {
+    testWidgets('denialAndTimeoutReturnToListWithReason ${f.name}', (t) async {
+      await pumpFlow(t);
+      await found(t, ep('Air'));
+      await t.tap(find.text('Air'));
+      await t.pump();
+      session.emit(
+        const SessionStatus(
+          state: SessionState.awaitingApproval,
+          macName: 'Air',
+          sas: '482913',
+        ),
+      );
+      await t.pump();
+      session.emit(SessionStatus(state: SessionState.failed, failure: f));
+      await t.pump();
+      await t.pump();
+      expect(find.byType(PairingScreen), findsNothing);
+      expect(find.text(kNearbyPcs), findsOneWidget);
+      expect(find.text(failureMessage(f)), findsOneWidget);
+    });
+  }
+
+  testWidgets('localNetworkDeniedShowsSettingsHint', (t) async {
+    await pumpFlow(t);
+    browser.emitError();
+    await t.pump(const Duration(seconds: 1));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text(kLocalNetworkNeeded), findsOneWidget);
+    await t.tap(find.text(kOpenSettings));
+    expect(opened, 'app-settings:');
+  });
+
+  testWidgets('manual entry rejects junk and connects valid input', (t) async {
+    await pumpFlow(t);
+    await t.tap(find.text(kManualConnect));
+    await settle(t);
+    await t.enterText(find.byType(TextField), 'banana');
+    await t.tap(find.text(kConnect));
+    await t.pump();
+    expect(find.text(kManualInvalid), findsOneWidget);
+    expect(session.calls, isEmpty);
+    await t.enterText(find.byType(TextField), '192.168.1.5:8765');
+    await t.tap(find.text(kConnect));
+    await settle(t);
+    expect(session.calls, ['pair']);
+    expect(session.pairedAt!.host, '192.168.1.5');
+  });
+
+  testWidgets('busy shows takeover dialog; confirm calls takeover()', (
+    t,
+  ) async {
+    await pumpFlow(t);
+    session.emit(
+      const SessionStatus(
+        state: SessionState.connecting,
+        macName: 'Air',
+        busyHolder: 'Pixel',
+      ),
+    );
+    await t.pump();
+    await t.pump();
+    expect(find.text(busyMessage('Pixel')), findsOneWidget);
+    await t.tap(find.text(kSwitch));
+    await settle(t);
+    expect(session.calls, ['takeover']);
+    expect(find.text(busyMessage('Pixel')), findsNothing);
+  });
+
+  testWidgets('busy dialog: やめる disconnects; closes itself when busy ends', (
+    t,
+  ) async {
+    await pumpFlow(t);
+    session.emit(
+      const SessionStatus(state: SessionState.connecting, busyHolder: 'Pixel'),
+    );
+    await t.pump();
+    await t.pump();
+    await t.tap(find.text(kStopSwitch));
+    await settle(t);
+    expect(session.calls, ['disconnect']);
+
+    session.calls.clear();
+    session.emit(
+      const SessionStatus(state: SessionState.connecting, busyHolder: 'Pixel'),
+    );
+    await t.pump();
+    await t.pump();
+    expect(find.text(busyMessage('Pixel')), findsOneWidget);
+    session.emit(const SessionStatus(state: SessionState.connected));
+    await settle(t);
+    expect(find.text(busyMessage('Pixel')), findsNothing);
+    expect(session.calls, isEmpty);
+  });
+
+  testWidgets('storageFailed shows even when connected', (t) async {
+    await pumpFlow(t);
+    session.emit(
+      const SessionStatus(
+        state: SessionState.connected,
+        failure: SessionFailure.storageFailed,
+      ),
+    );
+    await t.pump();
+    await t.pump();
+    expect(
+      find.text(failureMessage(SessionFailure.storageFailed)),
+      findsOneWidget,
+    );
+  });
+
+  test('every SessionFailure has a message', () {
+    for (final f in SessionFailure.values) {
+      expect(failureMessage(f), isNotEmpty, reason: f.name);
+    }
+  });
+}

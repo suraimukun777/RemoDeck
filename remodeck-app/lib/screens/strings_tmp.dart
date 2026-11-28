@@ -1,0 +1,57 @@
+/// Fixed UI strings (Japanese). Task 9 moves these to ARB.
+library;
+
+import '../services/remote_session.dart';
+
+const kNearbyPcs = '近くの PC';
+const kPaired = 'ペア済み';
+const kTapToConnect = 'タップして接続';
+const kVersionMismatchRow = 'Mac アプリの更新が必要です';
+const kSearching = '探しています…';
+const kNothingFound =
+    '同じ Wi-Fi で RemoDeck を起動している Mac が見つかりません。'
+    'この Wi-Fi では接続できない可能性があります（会社・公共の Wi-Fi など）';
+const kManualConnect = 'QR コード / 手入力で接続';
+const kPcAppHint = 'PC 用アプリ: remodeck.vercel.app';
+const kLocalNetworkNeeded = 'ローカルネットワークの許可が必要です';
+const kOpenSettings = '設定を開く';
+const kExplainLocalNetwork =
+    '同じ Wi-Fi の Mac を探します。次に表示される『ローカルネットワーク』の確認で『許可』を選んでください';
+const kContinue = '続ける';
+const kAllowOnMac = 'Mac で許可してください';
+const kCancel = 'キャンセル';
+const kConnecting = '接続しています…';
+const kReconnecting = '再接続しています…';
+const kStop = '中止';
+const kSwitch = '切り替える';
+const kStopSwitch = 'やめる';
+const kConnect = '接続';
+const kScanQr = 'QR コードを読み取る';
+const kCloseScanner = '読み取りを閉じる';
+const kManualHint = '192.168.1.100:8765';
+const kManualInvalid = 'ホスト:ポート の形式で入力してください';
+
+String busyMessage(String holder) => '$holder が使用中です。切り替えますか？';
+
+/// "482913" -> "482 913".
+String groupSas(String sas) =>
+    sas.length == 6 ? '${sas.substring(0, 3)} ${sas.substring(3)}' : sas;
+
+String failureMessage(SessionFailure f) => switch (f) {
+  SessionFailure.unreachable =>
+    'Mac に接続できませんでした。この Wi-Fi では接続できない可能性があります（会社・公共の Wi-Fi など）',
+  SessionFailure.denied => 'Mac で拒否されました',
+  SessionFailure.timeout => 'Mac からの応答がありませんでした',
+  SessionFailure.rateLimited => '試行回数が多すぎます。しばらく待ってからお試しください',
+  SessionFailure.notPaired => 'この Mac とのペアリングが解除されています。もう一度ペアリングしてください',
+  SessionFailure.versionMismatch => 'Mac アプリを更新してください',
+  SessionFailure.macIdentityChanged => 'Mac の識別情報が変わりました。同じ Mac か確認してください',
+  SessionFailure.takenOver => '別のデバイスに切り替えられました',
+  SessionFailure.macPermissionMissing => 'Mac でアクセシビリティの許可が必要です',
+  SessionFailure.localNetworkDenied => 'ローカルネットワークの許可が必要です。設定で許可してください',
+  SessionFailure.busyPairing => 'Mac で別の接続を確認中です',
+  SessionFailure.pairingLimited => 'しばらく待ってから再度お試しください',
+  SessionFailure.protocolError => '通信エラーが発生しました。もう一度お試しください',
+  SessionFailure.storageFailed => 'この Mac の情報を保存できませんでした。もう一度ペアリングしてください',
+  SessionFailure.localError => 'この iPhone 側の設定に問題があります。アプリを再起動してください',
+};

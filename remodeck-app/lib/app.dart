@@ -6,13 +6,13 @@ import 'package:remodeck/services/discovery_service.dart';
 import 'package:remodeck/services/identity_store.dart';
 import 'package:remodeck/services/paired_mac_store.dart';
 import 'package:remodeck/services/remote_session.dart';
-import 'package:remodeck/services/connection_store.dart';
 import 'package:remodeck/services/settings_store.dart';
 import 'package:remodeck/services/pro_service.dart';
 import 'package:remodeck/services/purchase_service.dart';
 import 'package:remodeck/services/ad_service.dart';
 import 'package:remodeck/screens/connect_screen.dart';
 import 'package:remodeck/screens/home_screen.dart';
+import 'package:remodeck/widgets/session_listener.dart';
 import 'package:remodeck/screens/settings_screen.dart';
 import 'package:remodeck/widgets/usage_timer_dialog.dart';
 
@@ -26,7 +26,7 @@ class RemoDeckApp extends StatefulWidget {
   State<RemoDeckApp> createState() => _RemoDeckAppState();
 }
 
-class _RemoDeckAppState extends State<RemoDeckApp> {
+class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
   // Single shared instances (IdentityStore / PairedMacStore serialize per
   // instance).
   static final _kv = FlutterSecureKV();
@@ -34,9 +34,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> {
   final _pairedMacs = PairedMacStore(_kv);
   late final RemoteSession _session;
   StreamSubscription<SessionStatus>? _sessionSub;
-  SessionStatus _lastStatus = SessionStatus.idle;
-  bool _busyDialogShowing = false;
-  late final ConnectionStore _connectionStore;
+  late final DiscoveryService _discovery;
   late final SettingsStore _settingsStore;
   late final ProService _proService;
   PurchaseService? _purchaseService;
@@ -44,6 +42,8 @@ class _RemoDeckAppState extends State<RemoDeckApp> {
   StreamSubscription<void>? _timerSub;
 
   bool _isConnected = false;
+  bool _wasConnected =
+      false; // connected at some point since the last idle/failed
   bool _usageTimerStarted = false;
   bool _usageGateShowing = false;
   bool _awaitingGatePurchase = false;
@@ -61,7 +61,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> {
       paired: _pairedMacs,
       connect: connectWebSocket,
     );
-    _connectionStore = ConnectionStore(widget.prefs);
+    _discovery = DiscoveryService(BonsoirBrowser(), _pairedMacs);
     _settingsStore = SettingsStore(widget.prefs);
     _proService = ProService(widget.prefs);
     // Ads and IAP are not available on web
@@ -111,116 +111,90 @@ class _RemoDeckAppState extends State<RemoDeckApp> {
     }
 
     _sessionSub = _session.status.listen(_onSessionStatus);
+    WidgetsBinding.instance.addObserver(this);
+    _launchResume();
   }
 
-  /// Interim adapter until Task 5 (pairing screen / connect list) and Task 6
-  /// (control screen) replace this.
-  void _onSessionStatus(SessionStatus status) {
-    final prev = _lastStatus;
-    _lastStatus = status;
-    final ctx = navigatorKey.currentContext;
-    if (status.state == SessionState.connected && !_isConnected) {
-      setState(() => _isConnected = true);
-      // Start the 15-minute usage timer on first connection (non-Pro only)
-      if (!_proService.isPro && !_usageTimerStarted) {
-        _usageTimerStarted = true;
-        _adService?.startUsageTimer();
-      }
-    } else if ((status.state == SessionState.failed ||
-            status.state == SessionState.idle) &&
-        _isConnected) {
-      setState(() => _isConnected = false);
-    }
-    if (ctx == null) return;
-    if (status.sas != null && status.sas != prev.sas) {
-      final c = status.sas!;
-      _snack(
-        ctx,
-        'Approve on your Mac: ${c.substring(0, 3)} ${c.substring(3)}',
-      );
-    }
-    if (status.failure != null &&
-        status.failure != prev.failure &&
-        status.state != SessionState.connected) {
-      _snack(ctx, 'Connection: ${status.failure!.name}', error: true);
-    }
-    if (status.busyHolder != null && prev.busyHolder == null) {
-      _showBusyDialog(ctx, status.busyHolder!);
+  bool get _explained =>
+      widget.prefs.getBool(kLocalNetworkExplainedKey) ?? false;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.resumed:
+        _session.onAppResumed();
+        if (_explained && _session.current.state != SessionState.connected) {
+          // The browse may have been suspended: restart it.
+          _discovery.stop().then((_) => _discovery.start());
+        }
+      case AppLifecycleState.paused:
+        _session.onAppPaused();
+      default:
+        break;
     }
   }
 
-  void _snack(BuildContext ctx, String text, {bool error = false}) {
-    ScaffoldMessenger.of(ctx).showSnackBar(
-      SnackBar(
-        content: Text(text),
-        backgroundColor: error ? const Color(0xFFEF4444) : null,
-      ),
-    );
-  }
-
-  Future<void> _showBusyDialog(BuildContext ctx, String holder) async {
-    if (_busyDialogShowing) return;
-    _busyDialogShowing = true;
-    final take = await showDialog<bool>(
-      context: ctx,
-      builder:
-          (dialogContext) => AlertDialog(
-            content: Text('$holder is in use. Switch to this iPhone?'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('Switch'),
-              ),
-            ],
-          ),
-    );
-    _busyDialogShowing = false;
-    if (take == true) {
-      _session.takeover();
-    } else {
-      _session.disconnect();
-    }
-  }
-
-  /// Interim: a manual / QR / history URL. A Mac already paired at that id
-  /// (or host:port) is resumed, otherwise a new pairing starts.
-  void _onConnect(String url) async {
-    await _connectionStore.saveConnection(url);
-    final uri = Uri.tryParse(url);
-    if (uri == null || uri.host.isEmpty || !uri.hasPort) return;
-    final id = uri.queryParameters['id'];
-    final at = MacEndpoint(
-      name: uri.host,
-      host: uri.host,
-      port: uri.port,
-      id: id,
-    );
-    PairedMac? known;
+  /// Launch: resume the last used Mac, preferring its discovered endpoint
+  /// over the last known host/port.
+  Future<void> _launchResume() async {
     try {
-      for (final m in await _pairedMacs.all()) {
-        if ((id != null && m.id == id) ||
-            (id == null && m.lastHost == at.host && m.lastPort == at.port)) {
-          known = m;
-          break;
+      final id = await _pairedMacs.lastUsedId();
+      final mac = id == null ? null : await _pairedMacs.byId(id);
+      if (mac == null) return;
+      final found = _discovery.macs
+          .map(
+            (l) =>
+                l.where((m) => m.endpoint.id == mac.id).firstOrNull?.endpoint,
+          )
+          .firstWhere((e) => e != null)
+          .timeout(const Duration(seconds: 3))
+          .then<MacEndpoint?>((e) => e)
+          .catchError((_) => null);
+      await _discovery.start();
+      _discovery.refresh();
+      var at = await found;
+      if (at == null && mac.lastHost != null && mac.lastPort != null) {
+        at = MacEndpoint(
+          name: mac.name,
+          host: mac.lastHost!,
+          port: mac.lastPort!,
+          id: mac.id,
+        );
+      }
+      if (at == null || !mounted) return;
+      if (_session.current.state == SessionState.idle) {
+        _session.resume(mac, at);
+      }
+    } catch (e) {
+      debugPrint('Launch resume skipped: $e');
+    }
+  }
+
+  void _onSessionStatus(SessionStatus status) {
+    if (status.state == SessionState.connected) {
+      _wasConnected = true;
+      if (!_isConnected) {
+        setState(() => _isConnected = true);
+        // Start the 15-minute usage timer on first connection (non-Pro only)
+        if (!_proService.isPro && !_usageTimerStarted) {
+          _usageTimerStarted = true;
+          _adService?.startUsageTimer();
         }
       }
-    } on FormatException {
-      known = null;
-    }
-    if (known != null) {
-      _session.resume(known, at);
+    } else if (status.state == SessionState.failed ||
+        status.state == SessionState.idle) {
+      _wasConnected = false;
+      if (_isConnected) setState(() => _isConnected = false);
+    } else if (_isConnected && status.state != SessionState.reconnecting) {
+      setState(() => _isConnected = false);
     } else {
-      _session.pair(at);
+      // reconnecting: keep the control screen if we were connected.
+      setState(() {});
     }
   }
 
   void _onDisconnect() {
     _session.disconnect();
-    setState(() => _isConnected = false);
   }
 
   final navigatorKey = GlobalKey<NavigatorState>();
@@ -261,6 +235,8 @@ class _RemoDeckAppState extends State<RemoDeckApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _discovery.dispose();
     _timerSub?.cancel();
     _adService?.dispose();
     _purchaseService?.dispose();
@@ -284,31 +260,37 @@ class _RemoDeckAppState extends State<RemoDeckApp> {
         ),
         appBarTheme: const AppBarTheme(backgroundColor: _surface, elevation: 0),
       ),
-      home:
-          _isConnected
-              ? HomeScreen(
-                session: _session,
-                settingsStore: _settingsStore,
-                proService: _proService,
-                onDisconnect: _onDisconnect,
-                onOpenSettings: () {
-                  navigatorKey.currentState?.push(
-                    MaterialPageRoute(
-                      builder:
-                          (_) => SettingsScreen(
-                            settingsStore: _settingsStore,
-                            proService: _proService,
-                            purchaseService: _purchaseService,
-                          ),
-                    ),
-                  );
-                },
-              )
-              : ConnectScreen(
-                connectionStore: _connectionStore,
-                proService: _proService,
-                onConnect: _onConnect,
-              ),
+      home: SessionListener(
+        session: _session,
+        child:
+            (_isConnected ||
+                    (_wasConnected &&
+                        _session.current.state == SessionState.reconnecting))
+                ? HomeScreen(
+                  session: _session,
+                  settingsStore: _settingsStore,
+                  proService: _proService,
+                  onDisconnect: _onDisconnect,
+                  onOpenSettings: () {
+                    navigatorKey.currentState?.push(
+                      MaterialPageRoute(
+                        builder:
+                            (_) => SettingsScreen(
+                              settingsStore: _settingsStore,
+                              proService: _proService,
+                              purchaseService: _purchaseService,
+                            ),
+                      ),
+                    );
+                  },
+                )
+                : ConnectFlow(
+                  session: _session,
+                  discovery: _discovery,
+                  paired: _pairedMacs,
+                  prefs: widget.prefs,
+                ),
+      ),
       routes: {
         '/settings':
             (_) => SettingsScreen(
