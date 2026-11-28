@@ -13,7 +13,10 @@ import 'package:url_launcher/url_launcher.dart';
 const kPrivacyUrl = 'https://remodeck.vercel.app/privacy.html';
 const kSupportUrl = 'https://remodeck.vercel.app/';
 
-// TODO: read from package_info_plus if that dependency is ever added.
+/// Shown in Settings → About. Single source of truth is `version:` in
+/// pubspec.yaml (which also sets CFBundleShortVersionString); this constant
+/// mirrors it and test/screens/settings_screen_test.dart fails if they drift.
+/// (package_info_plus was not added: a new iOS plugin for one label.)
 const kAppVersion = '1.0.0';
 
 Future<void> _launch(String url) async {
@@ -113,6 +116,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _forget(PairedMac m) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dc) => AlertDialog(
+        content: Text(
+          _l.forgetMacConfirm,
+          key: const Key('forget_confirm_body'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dc).pop(false),
+            child: Text(_l.cancel, maxLines: 1, softWrap: false),
+          ),
+          TextButton(
+            key: const Key('forget_confirm'),
+            onPressed: () => Navigator.of(dc).pop(true),
+            child: Text(
+              _l.delete,
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(color: _c.error),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
     await widget.session.forget(m.id);
     widget.onPairedChanged?.call();
     final macs = await widget.paired.all();

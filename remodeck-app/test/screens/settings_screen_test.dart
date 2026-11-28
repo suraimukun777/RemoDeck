@@ -146,6 +146,16 @@ void main() {
     expect(settings.sensitivity.value, 3.0);
   });
 
+  testWidgets('version row shows kAppVersion (pubspec 1.0.0)', (t) async {
+    await pump(t);
+    await t.scrollUntilVisible(find.text(kAppVersion), 200,
+        scrollable: find.byType(Scrollable).first);
+    expect(kAppVersion, '1.0.0');
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    expect(pubspec, contains('version: $kAppVersion+'),
+        reason: 'kAppVersion must match pubspec.yaml version');
+  });
+
   testWidgets('no disconnect row when not connected', (t) async {
     await pump(t);
     expect(find.text(ja.disconnectFromMac), findsNothing);
@@ -177,6 +187,18 @@ void main() {
     expect(find.text('Mac A'), findsOneWidget);
     expect(find.text('Mac B'), findsOneWidget);
     await t.tap(find.byKey(Key('forget_${a.id}')));
+    await t.pumpAndSettle();
+    // Confirmation first; cancel keeps the Mac.
+    expect(find.text(ja.forgetMacConfirm), findsOneWidget);
+    await t.tap(find.text(ja.cancel));
+    await t.pumpAndSettle();
+    expect(session.forgotten, isEmpty);
+    expect(find.text('Mac A'), findsOneWidget);
+
+    await t.tap(find.byKey(Key('forget_${a.id}')));
+    await t.pumpAndSettle();
+    await t.tap(find.descendant(
+        of: find.byType(AlertDialog), matching: find.text(ja.delete)));
     await t.pumpAndSettle();
     expect(session.forgotten, [a.id]);
     expect(find.text('Mac A'), findsNothing);
