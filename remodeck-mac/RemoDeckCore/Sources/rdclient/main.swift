@@ -18,7 +18,11 @@ func fail(_ s: String) -> Failure { Failure(description: s) }
 
 // MARK: - Config (~/.rdclient.json)
 
-struct PinnedMac: Codable { var id: String; var name: String; var publicKey: String }
+struct PinnedMac: Codable {
+    var id: String; var name: String; var publicKey: String
+    /// host:port the Mac was paired at (absent in configs written before this field existed).
+    var address: String?
+}
 
 struct Config: Codable {
     var staticKey: String              // base64 of the X25519 private key (raw 32 bytes)
@@ -153,11 +157,19 @@ final class PhoneSession {
               ack.id == Handshake.macId(staticPublicKey: macStatic)
         else { ws.close(); throw fail("invalid hello_ack") }
         if mode == .resume {
+            let address = "\(host):\(port)"
+            // A different key at an address we paired with: the Mac's identity changed (or someone is
+            // impersonating it). Refuse instead of reporting a plain "not paired".
+            let pinAtAddress = pinned.first(where: { $0.address == address })
+            if let p = pinAtAddress, p.publicKey != ack.s.base64EncodedString() {
+                ws.close()
+                throw fail("Mac の識別情報が変わりました / Mac identity changed: \(address) was paired as \(p.name) (\(p.id)), now presents \(ack.id). Refusing. Remove it from ~/.rdclient.json and pair again if this is expected.")
+            }
             guard let pin = pinned.first(where: { $0.id == ack.id }) else {
                 ws.close(); throw fail("not paired with Mac \(ack.id) (\(ack.name)); run `rdclient pair` first")
             }
             guard pin.publicKey == ack.s.base64EncodedString() else {
-                ws.close(); throw fail("macIdentityChanged: Mac key differs from the pinned key. Remove it from ~/.rdclient.json and pair again.")
+                ws.close(); throw fail("Mac の識別情報が変わりました / Mac identity changed: key differs from the pinned key. Remove it from ~/.rdclient.json and pair again.")
             }
         }
         let keys: SessionKeys
@@ -221,8 +233,9 @@ func pair(_ addr: String, name: String?) throws {
     print("Confirmation code: \(sas.prefix(3)) \(sas.suffix(3))  — check it matches the Mac, then approve there.")
     switch try s.receive(timeout: 70) {
     case .pairResult(true, _):
-        config.macs.removeAll { $0.id == s.ack.id }
-        config.macs.append(PinnedMac(id: s.ack.id, name: s.ack.name, publicKey: s.ack.s.base64EncodedString()))
+        config.macs.removeAll { $0.id == s.ack.id || $0.address == addr }
+        config.macs.append(PinnedMac(id: s.ack.id, name: s.ack.name, publicKey: s.ack.s.base64EncodedString(),
+                                     address: addr))
         try config.save()
         print("paired; saved to \(Config.url.path)")
         try s.awaitConnected(takeover: false, timeout: 10)
