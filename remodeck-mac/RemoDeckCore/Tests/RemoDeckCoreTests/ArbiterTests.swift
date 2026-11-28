@@ -23,26 +23,69 @@ final class ArbiterTests: XCTestCase {
         XCTAssertEqual(a.requestActive(sessionId: UUID(), deviceName: "B"), .admit)
     }
 
+    private func admit(_ a: Arbiter) -> Arbiter.PairingToken? {
+        if case .admit(let tok) = a.beginPairing() { return tok }
+        return nil
+    }
+
     func test_onlyOnePairInFlight() {
         let a = make()
-        XCTAssertEqual(a.beginPairing(), .admit)
+        let tok = admit(a)
+        XCTAssertNotNil(tok)
         XCTAssertEqual(a.beginPairing(), .busyPairing)
-        a.endPairing()
-        XCTAssertEqual(a.beginPairing(), .admit)
+        a.endPairing(tok!)
+        XCTAssertNotNil(admit(a))
+    }
+
+    func test_endPairingIsIdempotentAndOwnerOnly() {
+        let a = make()
+        let first = admit(a)!
+        a.endPairing(first)
+        let second = admit(a)!
+        a.endPairing(first) // duplicate / stale: must not free second's slot
+        XCTAssertEqual(a.beginPairing(), .busyPairing)
+        a.endPairing(second)
+        XCTAssertNotNil(admit(a))
     }
 
     func test_pairingBudgetCountsAtHelloAck() {
         let a = make()
-        for _ in 0..<10 { XCTAssertEqual(a.beginPairing(), .admit); a.endPairing(); t += 1 }
+        for _ in 0..<10 { a.endPairing(admit(a)!); t += 1 }
         XCTAssertEqual(a.beginPairing(), .pairingLimited)
-        t += 51 // 10 admits at t0..t0+9; at t0+10+51 = t0+61 the first (t0) is out
-        XCTAssertEqual(a.beginPairing(), .admit)
+        t += 51
+        XCTAssertNotNil(admit(a))
+    }
+
+    func test_pairingWindowBoundaryAtExactly60s() {
+        let a = make()
+        for _ in 0..<10 { a.endPairing(admit(a)!) } // all at t0
+        t += 59.9
+        XCTAssertEqual(a.beginPairing(), .pairingLimited)
+        t += 0.1 // exactly 60s
+        XCTAssertNotNil(admit(a))
+    }
+
+    func test_busyPairingDoesNotConsumeBudget() {
+        let a = make()
+        let tok = admit(a)! // 1 used
+        for _ in 0..<20 { XCTAssertEqual(a.beginPairing(), .busyPairing) }
+        a.endPairing(tok)
+        for _ in 0..<9 { a.endPairing(admit(a)!) } // 9 more = 10 total, still admitted
+        XCTAssertEqual(a.beginPairing(), .pairingLimited)
     }
 
     func test_evictedPairFreesSlotButNotBudget() {
         let a = make()
-        for _ in 0..<10 { XCTAssertEqual(a.beginPairing(), .admit); a.endPairing() } // dropped each time
+        for _ in 0..<10 { a.endPairing(admit(a)!) }
         XCTAssertEqual(a.beginPairing(), .pairingLimited)
+    }
+
+    func test_denialsAgeOut() {
+        let a = make(); let k = Data(repeating: 7, count: 32)
+        a.recordDenial(publicKey: k); a.recordDenial(publicKey: k)
+        t += 61
+        a.recordDenial(publicKey: k)
+        XCTAssertTrue(a.canRequestPairing(publicKey: k))
     }
 
     func test_rateLimitsRepeatedDenials() {

@@ -4,7 +4,8 @@ import Foundation
 /// Clock-injected, no networking. PROTOCOL.md §4.2, §4.7, §4.8.
 public final class Arbiter {
     public enum Admission: Equatable { case admit, busy(holder: String) }
-    public enum PairingAdmission: Equatable { case admit, busyPairing, pairingLimited }
+    public struct PairingToken: Equatable { fileprivate let id = UUID() }
+    public enum PairingAdmission: Equatable { case admit(PairingToken), busyPairing, pairingLimited }
 
     public static let pairingBudget = 10
     public static let window: TimeInterval = 60
@@ -14,7 +15,7 @@ public final class Arbiter {
     private let now: () -> Date
     private let lock = NSLock()
     private var active: (id: UUID, name: String)?
-    private var pairingInFlight = false
+    private var pairingInFlight: PairingToken?
     private var pairingAdmits: [Date] = []
     private var denials: [Data: [Date]] = [:]
     private var blockedUntil: [Data: Date] = [:]
@@ -48,17 +49,21 @@ public final class Arbiter {
     /// Call when a `pair` hello is about to be answered with hello_ack. Consumes budget on `.admit`.
     public func beginPairing() -> PairingAdmission {
         lock.lock(); defer { lock.unlock() }
-        if pairingInFlight { return .busyPairing }
+        if pairingInFlight != nil { return .busyPairing }
         let t = now()
         pairingAdmits.removeAll { t.timeIntervalSince($0) >= Self.window }
         if pairingAdmits.count >= Self.pairingBudget { return .pairingLimited }
         pairingAdmits.append(t)
-        pairingInFlight = true
-        return .admit
+        let token = PairingToken()
+        pairingInFlight = token
+        return .admit(token)
     }
 
-    /// Frees the in-flight slot (approval ended or connection dropped). Never refunds budget.
-    public func endPairing() { lock.lock(); defer { lock.unlock() }; pairingInFlight = false }
+    /// Frees the in-flight slot only if `token` owns it; duplicate calls are no-ops (approval ended or connection dropped). Never refunds budget.
+    public func endPairing(_ token: PairingToken) {
+        lock.lock(); defer { lock.unlock() }
+        if pairingInFlight == token { pairingInFlight = nil }
+    }
 
     public func canRequestPairing(publicKey: Data) -> Bool {
         lock.lock(); defer { lock.unlock() }

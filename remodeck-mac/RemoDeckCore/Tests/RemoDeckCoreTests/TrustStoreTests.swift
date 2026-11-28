@@ -9,29 +9,29 @@ final class TrustStoreTests: XCTestCase {
                              publicKey: pub.rawRepresentation, pairedAt: Date(timeIntervalSince1970: 1000), lastSeen: nil)
     }
 
-    private func exercise(_ s: TrustStore) {
+    private func exercise(_ s: TrustStore) throws {
         let d = device("iPhone")
         XCTAssertNil(s.device(publicKey: d.publicKey))
-        s.add(d)
+        try s.add(d)
         XCTAssertEqual(s.device(publicKey: d.publicKey), d)
         XCTAssertEqual(s.all(), [d])
-        s.touch(id: d.id, at: Date(timeIntervalSince1970: 2000))
+        try s.touch(id: d.id, at: Date(timeIntervalSince1970: 2000))
         XCTAssertEqual(s.device(publicKey: d.publicKey)?.lastSeen, Date(timeIntervalSince1970: 2000))
-        s.remove(id: d.id)
+        try s.remove(id: d.id)
         XCTAssertNil(s.device(publicKey: d.publicKey))
         XCTAssertTrue(s.all().isEmpty)
     }
 
-    func test_inMemoryStoreAddFindRemove() { exercise(InMemoryTrustStore()) }
+    func test_inMemoryStoreAddFindRemove() throws { try exercise(InMemoryTrustStore()) }
 
-    func test_keychainStoreRoundTrips() {
+    func test_keychainStoreRoundTrips() throws {
         let service = "com.remodeck.mac.test.trusted.\(UUID().uuidString)"
-        let s = KeychainTrustStore(service: service)
+        let s = try KeychainTrustStore(service: service)
         defer { s.deleteAll() }
-        exercise(s)
+        try exercise(s)
         let d = device("Persisted")
-        s.add(d)
-        XCTAssertEqual(KeychainTrustStore(service: service).all(), [d])
+        try s.add(d)
+        XCTAssertEqual(try KeychainTrustStore(service: service).all(), [d])
     }
 
     func test_identityIsStableAcrossLoads() throws {
@@ -41,5 +41,14 @@ final class TrustStoreTests: XCTestCase {
         let a = try s.loadOrCreate()
         let b = try KeychainIdentityStore(service: service).loadOrCreate()
         XCTAssertEqual(a.publicKey.rawRepresentation, b.publicKey.rawRepresentation)
+    }
+
+    func test_corruptStoredListThrowsAndIsNotOverwritten() throws {
+        let service = "com.remodeck.mac.test.trusted.\(UUID().uuidString)"
+        let item = KeychainItem(service: service, account: "devices")
+        defer { item.delete() }
+        try item.write(Data("not json".utf8))
+        XCTAssertThrowsError(try KeychainTrustStore(service: service))
+        XCTAssertEqual(try item.read(), Data("not json".utf8))
     }
 }
