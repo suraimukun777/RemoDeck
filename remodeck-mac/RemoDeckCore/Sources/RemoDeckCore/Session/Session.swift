@@ -24,7 +24,8 @@ public enum Outbound: Equatable {
     case input([InputCommand])
     case deviceConnected(name: String)
     case deviceDisconnected
-    /// Takeover (§4.8): the server must call `takenOver()` on the session with this id.
+    /// Takeover (§4.8), or the same device reconnecting over its own stale session (§4.7): the server
+    /// must call `takenOver()` on the session with this id.
     case kickSession(UUID)
     case clipboardFromPhone(String)
     /// The user approved a pairing but the trusted-device list could not be saved; tell the user on the Mac.
@@ -236,12 +237,16 @@ public final class Session {
         }
     }
 
-    /// "枠が空き？" in §8.1: connected (ACTIVE) or busy (BUSY).
+    /// "枠が空き？" in §8.1: connected (ACTIVE) or busy (BUSY). The same device replacing its own
+    /// older session counts as free (§4.7): the old session is kicked silently, never `busy`.
     private func admit(deviceName: String, remoteStatic: Data) -> [Outbound] {
         var out: [Outbound] = []
-        switch arbiter.requestActive(sessionId: id, deviceName: deviceName) {
+        let device = deviceId ?? Self.trustedDeviceId(remoteStatic)
+        switch arbiter.requestActive(sessionId: id, deviceId: device, deviceName: deviceName) {
         case .admit:
             return activate(deviceName: deviceName)
+        case .replaced(let old):
+            return [.kickSession(old)] + activate(deviceName: deviceName)
         case .busy(let holder):
             guard send(.busy(holder: holder), into: &out) else { return out }
             state = .busy(deviceName: deviceName, remoteStatic: remoteStatic, since: now())
@@ -271,7 +276,8 @@ public final class Session {
             send(.error(code: ErrorCode.notPaired), into: &out)
             return finish(out)
         }
-        let kicked = arbiter.takeover(sessionId: id, deviceName: deviceName)
+        let kicked = arbiter.takeover(sessionId: id, deviceId: deviceId ?? Self.trustedDeviceId(remoteStatic),
+                                      deviceName: deviceName)
         let kick: [Outbound] = kicked.map { [.kickSession($0)] } ?? []
         return kick + activate(deviceName: deviceName)
     }

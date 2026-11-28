@@ -55,6 +55,16 @@ final class FakePhone {
     func open(_ frame: Data) throws -> MacMessage { try MacMessage.decode(try cipher!.open(frame)) }
 }
 
+extension Session {
+    /// Sends one control message from `p` and decrypts the single reply frame (nil if none).
+    func receive(p: FakePhone, _ m: ControlMessage) -> MacMessage? {
+        let out = receive(p.send(m))
+        guard let f = out.compactMap({ if case .sendBinary(let d) = $0 { return d } else { return nil } }).first
+        else { return nil }
+        return try? p.open(f)
+    }
+}
+
 final class SessionTests: XCTestCase {
     private var t = Date(timeIntervalSince1970: 50_000)
     private var trust: InMemoryTrustStore!
@@ -322,6 +332,62 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(kicked.last, .close)
         XCTAssertEqual(sa.receive(.closed), [])
         XCTAssertEqual(arbiter.activeDeviceName, "iPhone B", "kicked session must not release the new holder's slot")
+    }
+
+    func test_sameDeviceReconnectTakesOverSilently() throws {
+        // §4.7/§4.8: the phone lost Wi-Fi; its old ACTIVE session still holds the slot when it resumes.
+        let pa = FakePhone(name: "iPhone A", mode: .resume); try pairDevice(pa)
+        let stale = try connectedResume(pa)
+        let again = FakePhone(name: "iPhone A", mode: .resume, staticKey: pa.staticKey)
+        let s2 = makeSession()
+        try handshake(s2, again)
+        let out = s2.receive(again.confirm())
+        XCTAssertEqual(out.first, .confirmed)
+        XCTAssertTrue(out.contains(.kickSession(stale.id)), "\(out)")
+        let frames = binaries(out)
+        XCTAssertEqual(frames.count, 1)
+        XCTAssertEqual(try again.open(frames[0]), .connected(name: "MacBook Pro", os: "macos"), "never busy")
+        XCTAssertTrue(out.contains(.deviceConnected(name: "iPhone A")))
+        XCTAssertFalse(out.contains(.close))
+        // The server relays the kick: the stale session gets taken_over + close, and no .deviceDisconnected.
+        let kicked = stale.takenOver()
+        XCTAssertEqual(try pa.open(binaries(kicked)[0]), .error(code: "taken_over"))
+        XCTAssertEqual(kicked.last, .close)
+        XCTAssertFalse(kicked.contains(.deviceDisconnected))
+        XCTAssertEqual(stale.receive(.closed), [])
+        XCTAssertEqual(arbiter.activeDeviceName, "iPhone A")
+        // The new session owns the slot: a different device is busy, and closing it frees the slot.
+        let pb = FakePhone(name: "iPhone B", mode: .resume); try pairDevice(pb)
+        let sb = makeSession(); try handshake(sb, pb)
+        XCTAssertEqual(try pb.open(binaries(sb.receive(pb.confirm()))[0]), .busy(holder: "iPhone A"))
+        XCTAssertEqual(s2.receive(.closed), [.deviceDisconnected])
+        XCTAssertNil(arbiter.activeDeviceName)
+    }
+
+    func test_differentDeviceStillGetsBusy() throws {
+        let pa = FakePhone(name: "iPhone A", mode: .resume); try pairDevice(pa)
+        let pb = FakePhone(name: "iPhone A", mode: .resume); try pairDevice(pb)   // same name, different key
+        let sa = try connectedResume(pa)
+        let sb = makeSession(); try handshake(sb, pb)
+        let out = sb.receive(pb.confirm())
+        XCTAssertEqual(try pb.open(binaries(out)[0]), .busy(holder: "iPhone A"))
+        XCTAssertFalse(out.contains { if case .kickSession = $0 { return true } else { return false } })
+        XCTAssertFalse(out.contains { if case .deviceConnected = $0 { return true } else { return false } })
+        XCTAssertEqual(sa.receive(p: pa, .ping), .pong, "the holder is untouched")
+    }
+
+    func test_samePhonePairingAgainWhileActiveTakesOverSilently() throws {
+        // Re-pairing an already trusted phone (same key) while its old session is ACTIVE: no busy either.
+        let pa = FakePhone(name: "iPhone A", mode: .resume); try pairDevice(pa)
+        let stale = try connectedResume(pa)
+        let p2 = FakePhone(name: "iPhone A", mode: .pair, staticKey: pa.staticKey)
+        let s2 = makeSession(); try handshake(s2, p2)
+        _ = s2.receive(p2.confirm())
+        let out = s2.approvalDecided(true)
+        XCTAssertTrue(out.contains(.kickSession(stale.id)))
+        let frames = binaries(out)
+        XCTAssertEqual(try p2.open(frames[0]), .pairResult(approved: true, reason: nil))
+        XCTAssertEqual(try p2.open(frames[1]), .connected(name: "MacBook Pro", os: "macos"))
     }
 
     func test_revokedWhileBusyCannotTakeOver() throws {

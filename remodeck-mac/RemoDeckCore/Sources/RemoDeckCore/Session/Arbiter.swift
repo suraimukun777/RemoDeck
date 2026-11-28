@@ -3,7 +3,13 @@ import Foundation
 /// Single-active-device slot, takeover, pairing budget / in-flight slot and per-key denial limit.
 /// Clock-injected, no networking. PROTOCOL.md §4.2, §4.7, §4.8.
 public final class Arbiter {
-    public enum Admission: Equatable { case admit, busy(holder: String) }
+    public enum Admission: Equatable {
+        case admit
+        /// The same device (`TrustedDevice.id`) already held the slot through an older session, which is
+        /// displaced silently (§4.7, §4.8): the caller kicks that session and becomes ACTIVE.
+        case replaced(UUID)
+        case busy(holder: String)
+    }
     public struct PairingToken: Equatable { fileprivate let id = UUID() }
     public enum PairingAdmission: Equatable { case admit(PairingToken), busyPairing, pairingLimited }
 
@@ -14,7 +20,7 @@ public final class Arbiter {
 
     private let now: () -> Date
     private let lock = NSLock()
-    private var active: (id: UUID, name: String)?
+    private var active: (id: UUID, deviceId: String, name: String)?
     private var pairingInFlight: PairingToken?
     private var pairingAdmits: [Date] = []
     private var denials: [Data: [Date]] = [:]
@@ -24,18 +30,23 @@ public final class Arbiter {
 
     public var activeDeviceName: String? { lock.lock(); defer { lock.unlock() }; return active?.name }
 
-    public func requestActive(sessionId: UUID, deviceName: String) -> Admission {
+    public func requestActive(sessionId: UUID, deviceId: String, deviceName: String) -> Admission {
         lock.lock(); defer { lock.unlock() }
-        if let a = active, a.id != sessionId { return .busy(holder: a.name) }
-        active = (sessionId, deviceName)
+        if let a = active, a.id != sessionId {
+            // A dead connection of the same phone (Wi-Fi loss, sleep) must never lock that phone out.
+            guard a.deviceId == deviceId else { return .busy(holder: a.name) }
+            active = (sessionId, deviceId, deviceName)
+            return .replaced(a.id)
+        }
+        active = (sessionId, deviceId, deviceName)
         return .admit
     }
 
     /// Returns the session that was displaced (nil if the slot was free).
-    public func takeover(sessionId: UUID, deviceName: String) -> UUID? {
+    public func takeover(sessionId: UUID, deviceId: String, deviceName: String) -> UUID? {
         lock.lock(); defer { lock.unlock() }
         let old = active?.id
-        active = (sessionId, deviceName)
+        active = (sessionId, deviceId, deviceName)
         return old == sessionId ? nil : old
     }
 

@@ -285,7 +285,10 @@ final class WebSocketServer {
                 NSLog("RemoDeck: device disconnected")
                 onMain { $0.connectedDevice = nil }
             case .kickSession(let id):
-                // Takeover ends the old ACTIVE session without .deviceDisconnected.
+                // Takeover (§4.8) or the same phone reconnecting over its stale session (§4.7).
+                // The kicked session intentionally emits no .deviceDisconnected: the slot, activeId and the
+                // menu already belong to the new session (its .deviceConnected follows in this same batch),
+                // and a disconnect here would clear them. Held input is released explicitly instead.
                 injector.releaseAll()
                 if let other = connections[id] { execute(other.session.takenOver(), for: other) }
             case .clipboardFromPhone(let text):

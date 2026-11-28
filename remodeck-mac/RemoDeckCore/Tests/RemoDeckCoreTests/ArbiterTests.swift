@@ -7,20 +7,31 @@ final class ArbiterTests: XCTestCase {
 
     func test_secondDeviceIsBusyUntilTakeover() {
         let a = make(); let ia = UUID(), ib = UUID()
-        XCTAssertEqual(a.requestActive(sessionId: ia, deviceName: "A"), .admit)
-        XCTAssertEqual(a.requestActive(sessionId: ib, deviceName: "B"), .busy(holder: "A"))
-        XCTAssertEqual(a.takeover(sessionId: ib, deviceName: "B"), ia)
+        XCTAssertEqual(a.requestActive(sessionId: ia, deviceId: "da", deviceName: "A"), .admit)
+        XCTAssertEqual(a.requestActive(sessionId: ib, deviceId: "db", deviceName: "B"), .busy(holder: "A"))
+        XCTAssertEqual(a.takeover(sessionId: ib, deviceId: "db", deviceName: "B"), ia)
         XCTAssertEqual(a.activeDeviceName, "B")
+    }
+
+    func test_sameDeviceReplacesItsOwnStaleSession() {
+        let a = make(); let old = UUID(), new = UUID()
+        XCTAssertEqual(a.requestActive(sessionId: old, deviceId: "da", deviceName: "A"), .admit)
+        XCTAssertEqual(a.requestActive(sessionId: new, deviceId: "da", deviceName: "A"), .replaced(old))
+        XCTAssertEqual(a.activeDeviceName, "A")
+        a.release(sessionId: old)   // the kicked session never frees the new holder's slot
+        XCTAssertEqual(a.requestActive(sessionId: UUID(), deviceId: "db", deviceName: "B"), .busy(holder: "A"))
+        a.release(sessionId: new)
+        XCTAssertNil(a.activeDeviceName)
     }
 
     func test_releaseFreesSlot() {
         let a = make(); let ia = UUID()
-        _ = a.requestActive(sessionId: ia, deviceName: "A")
+        _ = a.requestActive(sessionId: ia, deviceId: "da", deviceName: "A")
         a.release(sessionId: UUID())
         XCTAssertEqual(a.activeDeviceName, "A")
         a.release(sessionId: ia)
         XCTAssertNil(a.activeDeviceName)
-        XCTAssertEqual(a.requestActive(sessionId: UUID(), deviceName: "B"), .admit)
+        XCTAssertEqual(a.requestActive(sessionId: UUID(), deviceId: "db", deviceName: "B"), .admit)
     }
 
     private func admit(_ a: Arbiter) -> Arbiter.PairingToken? {
