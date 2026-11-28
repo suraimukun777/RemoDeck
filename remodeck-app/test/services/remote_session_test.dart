@@ -50,6 +50,21 @@ class FakeMac {
   /// Ignores app-level `ping`.
   bool ignorePing = false;
 
+  /// Closes a `busy` connection after this long without `takeover` (§4.8).
+  Duration busyTimeout = const Duration(seconds: 60);
+
+  /// Mac -> phone frames are delivered synchronously (for [MacConn.deliverNow]).
+  bool syncDelivery = false;
+
+  /// Per-connect delays (consumed in order).
+  final connectDelays = <Duration>[];
+
+  /// Drops the connection when `takeover` arrives (instead of `connected`).
+  bool dropOnTakeover = false;
+
+  /// The phone socket throws on `add` while set.
+  bool throwOnAdd = false;
+
   final conns = <MacConn>[];
   MacConn get last => conns.last;
   int get connects => _connects;
@@ -58,6 +73,9 @@ class FakeMac {
   Future<WireSocket> connect(Uri uri) async {
     _connects++;
     connectUris.add(uri);
+    if (connectDelays.isNotEmpty) {
+      await Future<void>.delayed(connectDelays.removeAt(0));
+    }
     if (!reachable) throw Exception('unreachable');
     final c = MacConn(this);
     conns.add(c);
@@ -68,13 +86,14 @@ class FakeMac {
 }
 
 class MacConn {
-  MacConn(this.mac) {
+  MacConn(this.mac)
+    : _toPhone = StreamController<dynamic>(sync: mac.syncDelivery) {
     phoneSide = PhoneSocket(this);
   }
 
   final FakeMac mac;
   late final PhoneSocket phoneSide;
-  final _toPhone = StreamController<dynamic>();
+  final StreamController<dynamic> _toPhone;
   bool closed = false;
 
   /// Closed by the phone (as opposed to [drop] by the Mac).
@@ -116,6 +135,14 @@ class MacConn {
       }
     });
   }
+
+  /// Seals [m] now (consumes the next Mac->phone counter).
+  Future<Uint8List> seal(Map<String, dynamic> m) =>
+      _cipher!.seal(utf8.encode(jsonEncode(m)));
+
+  /// Hands [frame] to the phone's listener synchronously (needs
+  /// [FakeMac.syncDelivery]).
+  void deliverNow(Uint8List frame) => _toPhone.add(frame);
 
   void drop() {
     if (closed) return;
@@ -217,6 +244,7 @@ class MacConn {
         if (_inBusy) {
           if (m['type'] != 'takeover') return drop();
           _inBusy = false;
+          if (mac.dropOnTakeover) return drop();
           mac.busyHolder = null;
           return _sendConnected();
         }
@@ -239,6 +267,9 @@ class MacConn {
     if (mac.busyHolder != null) {
       _inBusy = true;
       sendEncrypted({'type': 'busy', 'holder': mac.busyHolder});
+      Timer(mac.busyTimeout, () {
+        if (_inBusy) drop();
+      });
     } else {
       _sendConnected();
     }
@@ -263,6 +294,7 @@ class PhoneSocket implements WireSocket {
 
   @override
   void add(dynamic data) {
+    if (c.mac.throwOnAdd) throw StateError('socket broken');
     if (c.closed) return;
     c._fromPhone(data);
   }
@@ -277,6 +309,28 @@ class PhoneSocket implements WireSocket {
 
 // MARK: - Harness
 
+class TestKV extends MemorySecureKV {
+  bool failMacWrites = false;
+
+  @override
+  Future<void> write(String k, String v) async {
+    if (failMacWrites && k == PairedMacStore.macsKey) {
+      throw Exception('keychain unavailable');
+    }
+    return super.write(k, v);
+  }
+}
+
+int prompts(List<SessionStatus> log) {
+  var n = 0;
+  String? prev;
+  for (final s in log) {
+    if (s.busyHolder != null && prev == null) n++;
+    prev = s.busyHolder;
+  }
+  return n;
+}
+
 class H {
   H(this.fa, this.mac) {
     session = RemoteSession(
@@ -290,7 +344,7 @@ class H {
 
   final FakeAsync fa;
   final FakeMac mac;
-  final kv = MemorySecureKV();
+  final kv = TestKV();
   late final identity = IdentityStore(
     kv,
     modelName: () async => 'iPhone 15 Pro',
@@ -611,6 +665,7 @@ void main() {
       h.mac.last.drop();
       h.settle();
       expect(h.now.state, SessionState.reconnecting);
+      expect(h.now.failure, SessionFailure.unreachable);
       h.settle(const Duration(milliseconds: 500));
       expect(h.now.state, SessionState.connected);
       expect(h.mac.connects, 2);
@@ -673,7 +728,11 @@ void main() {
       h.settle();
       expect(h.mac.last.receivedTypes, ['ping']);
       h.mac.ignorePing = false;
-      h.settle(const Duration(seconds: 1));
+      h.settle(const Duration(milliseconds: 999));
+      expect(h.mac.connects, 1);
+      h.fa.elapse(const Duration(milliseconds: 1));
+      expect(h.log.any((s) => s.failure == SessionFailure.unreachable), isTrue);
+      h.settle();
       expect(h.mac.connects, 2);
       expect(h.now.state, SessionState.connected);
     });
@@ -730,18 +789,141 @@ void main() {
 
   test('taken_over on an abandoned socket is ignored', () {
     runH((h) {
+      h.mac.syncDelivery = true;
       final p = h.pairOffline();
       h.session.resume(p, h.endpoint);
       h.settle();
+      expect(h.now.state, SessionState.connected);
       final old = h.mac.last;
+      final frame = h.wait(old.seal({'type': 'error', 'code': 'taken_over'}));
+      // Same synchronous turn: the frame reaches the listener while `old` is
+      // still current, then `old` is abandoned before it is processed.
+      old.deliverNow(frame);
       h.session.resume(p, h.endpoint);
       h.settle();
-      expect(h.mac.connects, 2);
       expect(old.phoneClosed, isTrue);
-      old.sendEncrypted({'type': 'error', 'code': 'taken_over'}, force: true);
-      h.settle();
+      expect(h.mac.connects, 2);
       expect(h.now.state, SessionState.connected);
       expect(h.now.failure, isNull);
+    });
+  });
+
+  test('busy unanswered for 60s → one connection, no re-prompt', () {
+    runH((h) {
+      h.mac.busyHolder = 'iPhone A';
+      h.resumeKnown();
+      expect(h.now.busyHolder, 'iPhone A');
+      h.settle(const Duration(seconds: 60));
+      expect(h.mac.last.closed, isTrue);
+      expect(h.now.state, SessionState.reconnecting);
+      expect(h.now.busyHolder, 'iPhone A');
+      h.settle(const Duration(seconds: 120));
+      h.session.onAppResumed();
+      h.settle(const Duration(seconds: 30));
+      expect(h.mac.connects, 1);
+      expect(prompts(h.log), 1);
+    });
+  });
+
+  test('Switch tapped after Mac closed → next busy answered automatically', () {
+    runH((h) {
+      h.mac.busyHolder = 'iPhone A';
+      h.resumeKnown();
+      h.settle(const Duration(seconds: 60));
+      expect(h.now.busyHolder, 'iPhone A');
+      h.mac.busyHolder = 'iPhone A';
+      h.session.takeover();
+      h.settle();
+      expect(h.mac.connects, 2);
+      expect(h.mac.last.receivedTypes, ['takeover']);
+      expect(h.now.state, SessionState.connected);
+      expect(h.now.busyHolder, isNull);
+      expect(prompts(h.log), 1);
+    });
+  });
+
+  test('takeover sent but link lost → reconnect answers busy itself', () {
+    runH((h) {
+      h.mac.busyHolder = 'iPhone A';
+      h.mac.dropOnTakeover = true;
+      h.resumeKnown();
+      h.session.takeover();
+      h.settle();
+      expect(h.now.state, SessionState.reconnecting);
+      h.mac.dropOnTakeover = false;
+      h.settle(const Duration(milliseconds: 500));
+      expect(h.mac.connects, 2);
+      expect(h.mac.last.receivedTypes, ['takeover']);
+      expect(h.now.state, SessionState.connected);
+      expect(prompts(h.log), 1);
+    });
+  });
+
+  test('send chain survives a non-Frame error: connection failed, retried', () {
+    runH((h) {
+      h.resumeKnown();
+      h.mac.throwOnAdd = true;
+      h.session.send(RemoDeckMessage.keyPress('a'));
+      h.settle();
+      expect(h.now.state, SessionState.reconnecting);
+      expect(h.now.failure, SessionFailure.protocolError);
+      h.mac.throwOnAdd = false;
+      h.settle(const Duration(milliseconds: 500));
+      expect(h.now.state, SessionState.connected);
+      h.session.send(RemoDeckMessage.keyPress('b'));
+      h.settle();
+      expect(h.mac.last.receivedTypes, ['key_press']);
+    });
+  });
+
+  test('connect completing after the 5s timeout is closed', () {
+    runH((h) {
+      final p = h.pairOffline();
+      h.mac.connectDelays.add(const Duration(seconds: 6));
+      h.session.resume(p, h.endpoint);
+      h.settle(const Duration(seconds: 5));
+      expect(h.now.state, SessionState.reconnecting);
+      expect(h.now.failure, SessionFailure.unreachable);
+      h.settle(const Duration(seconds: 1));
+      // The retry (at 5.5 s) connected first; the late socket (6 s) is last.
+      expect(h.mac.conns.length, 2);
+      expect(h.mac.conns.last.phoneClosed, isTrue);
+      expect(h.mac.conns.first.phoneClosed, isFalse);
+      expect(h.now.state, SessionState.connected);
+      expect(h.mac.conns.where((c) => !c.closed).length, 1);
+    });
+  });
+
+  test(
+    'Keychain save failure after approval → storageFailed, still connected',
+    () {
+      runH((h) {
+        h.kv.failMacWrites = true;
+        h.session.pair(h.endpoint);
+        h.settle();
+        expect(h.now.state, SessionState.connected);
+        expect(h.now.failure, SessionFailure.storageFailed);
+        h.mac.last.sendEncrypted({'type': 'mac_permission_ok'});
+        h.settle();
+        expect(h.now.failure, SessionFailure.storageFailed);
+      });
+    },
+  );
+
+  test('corrupt identity key → failed(localError), no connect, no retry', () {
+    runH((h) {
+      h.wait(h.kv.write(IdentityStore.keyKey, 'not-a-key'));
+      final p = PairedMac(
+        id: h.mac.id,
+        name: h.mac.name,
+        publicKey: h.mac.staticPub,
+        pairedAt: DateTime.utc(2026),
+      );
+      h.session.resume(p, h.endpoint);
+      h.settle(const Duration(seconds: 60));
+      expect(h.now.state, SessionState.failed);
+      expect(h.now.failure, SessionFailure.localError);
+      expect(h.mac.connects, 0);
     });
   });
 

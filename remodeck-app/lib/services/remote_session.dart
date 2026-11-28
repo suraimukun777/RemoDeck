@@ -69,7 +69,10 @@ class _ChannelSocket implements WireSocket {
 }
 
 /// `busy` (§8.2 BUSY) is represented as [connecting] / [reconnecting] with
-/// [SessionStatus.busyHolder] set.
+/// [SessionStatus.busyHolder] set. If the Mac closes the busy connection
+/// before the user answers, the state is [reconnecting] with [busyHolder]
+/// kept and no auto-retry until [RemoteSession.takeover] or
+/// [RemoteSession.disconnect].
 enum SessionState {
   idle,
   connecting,
@@ -80,8 +83,9 @@ enum SessionState {
 }
 
 enum SessionFailure {
-  /// Connect failed / timed out, hello_ack timeout, or the Mac closed the
-  /// connection during the handshake.
+  /// Connect failed / timed out, hello_ack timeout, the Mac closed the
+  /// connection, or the link was lost while connected (incl. a failed
+  /// resume probe).
   unreachable,
 
   /// Encrypted `pair_result(false, "denied")` (final).
@@ -119,8 +123,16 @@ enum SessionFailure {
   pairingLimited,
 
   /// Plaintext or encrypted `protocol_error`, a malformed reply, a frame that
-  /// failed to decrypt, or a text frame after the handshake.
+  /// failed to decrypt or seal, or a text frame after the handshake.
   protocolError,
+
+  /// The paired Mac could not be saved to the Keychain after approval. The
+  /// session stays connected, but the pairing will not survive a restart.
+  storageFailed,
+
+  /// The local identity key is corrupt or the display name is invalid.
+  /// Final (not retried): retrying cannot fix it.
+  localError,
 }
 
 class SessionStatus {
@@ -248,6 +260,23 @@ class RemoteSession {
   bool _paused = false;
   String? _lastSentClipboard;
 
+  /// The Mac closed a `busy` connection before the user answered: wait for
+  /// the user (no auto-retry).
+  bool _busyParked = false;
+
+  /// The user chose to switch; answer the next `busy` with `takeover`
+  /// without asking again.
+  bool _pendingTakeover = false;
+
+  /// Saving the paired Mac failed this session (sticky [SessionFailure.storageFailed]).
+  bool _saveFailed = false;
+
+  void _resetFlags() {
+    _busyParked = false;
+    _pendingTakeover = false;
+    _saveFailed = false;
+  }
+
   Stream<SessionStatus> get status => _statusCtl.stream;
   SessionStatus get current => _current;
   Stream<String> get clipboardFromMac => _clipCtl.stream;
@@ -273,7 +302,11 @@ class RemoteSession {
       macName: macName ?? _current.macName,
       macOs: macOs ?? _current.macOs,
       sas: sas,
-      failure: failure,
+      failure:
+          failure ??
+          (state == SessionState.connected && _saveFailed
+              ? SessionFailure.storageFailed
+              : null),
       busyHolder: busyHolder,
       macPermissionMissing: macPermissionMissing,
     ),
@@ -285,6 +318,7 @@ class RemoteSession {
   Future<void> pair(MacEndpoint mac) async {
     _target = null;
     _cancelRetry();
+    _resetFlags();
     _emit(
       SessionStatus(
         state: SessionState.connecting,
@@ -300,6 +334,7 @@ class RemoteSession {
   Future<void> resume(PairedMac mac, MacEndpoint at) async {
     _target = _Target(mac, at);
     _cancelRetry();
+    _resetFlags();
     _retryIndex = 0;
     _emit(
       SessionStatus(
@@ -312,9 +347,26 @@ class RemoteSession {
   }
 
   /// Answer to `busy`: replace the other device (§4.8).
+  /// If the busy connection was already closed by the Mac, reconnects and
+  /// answers the next `busy` with `takeover` automatically.
   void takeover() {
     final c = _conn;
-    if (c == null || c.phase != _Phase.busy) return;
+    if (c == null || c.phase != _Phase.busy) {
+      final t = _target;
+      if (!_busyParked || t == null) return;
+      _busyParked = false;
+      _pendingTakeover = true;
+      _cancelRetry();
+      _retryIndex = 0;
+      _update(state: SessionState.reconnecting);
+      _start(_Conn(HelloMode.resume, t.at, t.mac));
+      return;
+    }
+    _sendTakeover(c);
+  }
+
+  void _sendTakeover(_Conn c) {
+    _pendingTakeover = false;
     c.phase = _Phase.takeoverSent;
     _sendJson(c, RemoDeckMessage.takeover().toJson());
     c.timer = Timer(
@@ -335,7 +387,7 @@ class RemoteSession {
   void onAppResumed() {
     _paused = false;
     final t = _target;
-    if (t == null) return;
+    if (t == null || _busyParked) return;
     final c = _conn;
     if (c == null) {
       _cancelRetry();
@@ -346,7 +398,10 @@ class RemoteSession {
       // The socket may have died while suspended: probe with an app-level
       // ping (allowed only while ACTIVE, §6.2).
       c.probe?.cancel();
-      c.probe = Timer(resumeProbeTimeout, () => _fail(c, null, retryNow: true));
+      c.probe = Timer(
+        resumeProbeTimeout,
+        () => _fail(c, SessionFailure.unreachable, retryNow: true),
+      );
       _sendJson(c, RemoDeckMessage.ping().toJson());
     }
     // A handshake in progress is left alone.
@@ -371,6 +426,7 @@ class RemoteSession {
     _target = null;
     _cancelRetry();
     _closeConn();
+    _resetFlags();
     _lastSentClipboard = null;
     _emit(SessionStatus.idle);
   }
@@ -409,22 +465,41 @@ class RemoteSession {
     if (s != null) unawaited(s.close().catchError((_) {}));
   }
 
+  /// Local inputs for `hello`. Throws on a corrupt identity key or an invalid
+  /// display name.
+  Future<void> _prepare(_Conn c) async {
+    c.identity = await _identity.loadOrCreateKey();
+    final name = await _identity.displayName();
+    final eph = await X25519().newKeyPair();
+    c.ephemeral = eph;
+    c.identityPub = (await c.identity.extractPublicKey()).bytes;
+    c.ephemeralPub = (await eph.extractPublicKey()).bytes;
+    c.hello = Hello.forKeys(
+      mode: c.mode,
+      name: name,
+      staticPub: c.identityPub,
+      ephemeralPub: c.ephemeralPub,
+    );
+  }
+
   Future<void> _open(_Conn c) async {
     try {
-      c.identity = await _identity.loadOrCreateKey();
-      final name = await _identity.displayName();
-      final eph = await X25519().newKeyPair();
-      c.ephemeral = eph;
-      c.identityPub = (await c.identity.extractPublicKey()).bytes;
-      c.ephemeralPub = (await eph.extractPublicKey()).bytes;
-      c.hello = Hello.forKeys(
-        mode: c.mode,
-        name: name,
-        staticPub: c.identityPub,
-        ephemeralPub: c.ephemeralPub,
-      );
+      await _prepare(c);
+    } catch (_) {
+      // Corrupt identity key / invalid display name: retrying cannot help.
+      return _fail(c, SessionFailure.localError, isFinal: true);
+    }
+    try {
       if (!_isCurrent(c)) return;
-      final socket = await _connect(c.endpoint.wsUri).timeout(connectTimeout);
+      final pending = _connect(c.endpoint.wsUri);
+      final WireSocket socket;
+      try {
+        socket = await pending.timeout(connectTimeout);
+      } on TimeoutException {
+        // Close the socket if the connect completes after the timeout.
+        unawaited(pending.then((s) => s.close()).catchError((Object _) {}));
+        rethrow;
+      }
       if (!_isCurrent(c)) {
         unawaited(socket.close().catchError((_) {}));
         return;
@@ -456,10 +531,7 @@ class RemoteSession {
   void _onClosed(_Conn c) {
     if (!_isCurrent(c)) return;
     // Wait for frames already queued (e.g. a final `error`) to be processed.
-    c.rx.whenComplete(() {
-      if (!_isCurrent(c)) return;
-      _fail(c, c.phase == _Phase.connected ? null : SessionFailure.unreachable);
-    });
+    c.rx.whenComplete(() => _fail(c, SessionFailure.unreachable));
   }
 
   Future<void> _onData(_Conn c, dynamic d) async {
@@ -604,6 +676,11 @@ class RemoteSession {
         }
         c.timer?.cancel();
         c.phase = _Phase.busy;
+        if (_pendingTakeover) {
+          // The user already chose to switch (§8.2 BUSY is their decision).
+          _sendTakeover(c);
+          return;
+        }
         _update(state: _current.state, busyHolder: holder);
       case Connected(:final name, :final os):
         if (c.phase != _Phase.waitFirst &&
@@ -614,6 +691,8 @@ class RemoteSession {
         c.timer?.cancel();
         c.phase = _Phase.connected;
         _retryIndex = 0;
+        _pendingTakeover = false;
+        _busyParked = false;
         _update(state: SessionState.connected, macName: name, macOs: os);
         _rememberEndpoint(c);
       case MacPermissionMissing():
@@ -650,10 +729,20 @@ class RemoteSession {
     // From now on drops are resumed (never re-paired automatically).
     _target = _Target(p, c.endpoint);
     unawaited(
-      _paired
-          .save(p)
-          .then((_) => _paired.setLastUsed(p.id))
-          .catchError((Object _) {}),
+      _paired.save(p).then((_) => _paired.setLastUsed(p.id)).catchError((
+        Object _,
+      ) {
+        // Surface it; this session keeps working from memory.
+        _saveFailed = true;
+        if (identical(_target?.mac, p)) {
+          _update(
+            state: _current.state,
+            failure: SessionFailure.storageFailed,
+            busyHolder: _current.busyHolder,
+            macPermissionMissing: _current.macPermissionMissing,
+          );
+        }
+      }),
     );
   }
 
@@ -684,19 +773,27 @@ class RemoteSession {
 
   /// Seal-then-send strictly in order (FrameCipher requirement).
   void _sendJson(_Conn c, String json) {
-    c.tx = c.tx.then((_) async {
-      if (c.closed) return;
-      final Uint8List frame;
-      try {
-        frame = await c.cipher!.seal(utf8.encode(json));
-      } on FrameException catch (e) {
-        // Too large (e.g. clipboard): drop the message (§5.1).
-        if (e.kind != FrameError.tooLarge) _fail(c, null);
-        return;
-      }
-      if (c.closed) return;
-      c.socket!.add(frame);
-    });
+    c.tx = c.tx
+        .then((_) async {
+          if (c.closed) return;
+          final Uint8List frame;
+          try {
+            frame = await c.cipher!.seal(utf8.encode(json));
+          } on FrameException catch (e) {
+            // Too large (e.g. clipboard): drop the message (§5.1).
+            if (e.kind != FrameError.tooLarge) {
+              _fail(c, SessionFailure.protocolError);
+            }
+            return;
+          }
+          if (c.closed) return;
+          c.socket!.add(frame);
+        })
+        .catchError((Object _) {
+          // Any other error (e.g. socket.add threw): the link is unusable. Catching
+          // here also keeps the chain completing for later sends.
+          _fail(c, SessionFailure.protocolError);
+        });
   }
 
   /// Ends connection [c]. Final failures (encrypted denied / not_paired /
@@ -710,12 +807,29 @@ class RemoteSession {
     bool retryNow = false,
   }) {
     if (!_isCurrent(c)) return;
+    final phase = c.phase;
     _closeConn();
-    if (isFinal) _target = null;
+    if (isFinal) {
+      _target = null;
+      _pendingTakeover = false;
+      _busyParked = false;
+    }
     final t = _target;
     if (t == null) {
       _cancelRetry();
       _update(state: SessionState.failed, failure: failure);
+      return;
+    }
+    if (phase == _Phase.takeoverSent) _pendingTakeover = true;
+    if (phase == _Phase.busy) {
+      // Unanswered busy closed by the Mac: wait for the user's decision.
+      _cancelRetry();
+      _busyParked = true;
+      _update(
+        state: SessionState.reconnecting,
+        failure: failure,
+        busyHolder: _current.busyHolder,
+      );
       return;
     }
     _update(state: SessionState.reconnecting, failure: failure);
