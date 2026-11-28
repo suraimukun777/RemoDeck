@@ -125,4 +125,19 @@ final class WireTests: XCTestCase {
         let bad = #"{"type":"hello_ack","v":1,"name":"m","os":"macos","id":"x","s":"\#(b64(1, count: 31))","e":"\#(b64(2))"}"#
         XCTAssertThrowsError(try HelloAck.decode(Data(bad.utf8)))
     }
+
+    func test_controlMessageEncodeRoundTrips() throws {
+        let all: [ControlMessage] = [.confirm, .takeover, .ping, .mouseMove(dx: 12.5, dy: -3), .mouseClick(.left),
+            .mouseDoubleClick(.right), .mouseDown(.middle), .mouseUp(.left), .scroll(dx: 0, dy: -4.5),
+            .keyPress("enter"), .keyCombo(["cmd", "c"]), .textInput("こんにちは"), .media(.volumeUp), .clipboardSync("x")]
+        for m in all { XCTAssertEqual(try ControlMessage.decode(try m.encode()), m) }
+    }
+
+    func test_macMessageDecodeRoundTrips() throws {
+        let all: [MacMessage] = [.connected(name: "M", os: "macos"), .pairResult(approved: true, reason: nil),
+            .pairResult(approved: false, reason: "denied"), .busy(holder: "A"), .error(code: "not_paired"),
+            .error(code: "version_mismatch", min: 1), .pong, .clipboardSync("t")]
+        for m in all { XCTAssertEqual(try MacMessage.decode(m.encode()), m) }
+        XCTAssertThrowsError(try MacMessage.decode(Data(#"{"type":"pair_result","approved":1}"#.utf8)))
+    }
 }

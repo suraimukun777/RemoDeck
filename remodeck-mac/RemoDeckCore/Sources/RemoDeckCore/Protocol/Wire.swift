@@ -167,6 +167,28 @@ public enum ControlMessage: Equatable {
         default: throw WireError.unknownType
         }
     }
+
+    /// iPhone-side encoder (FakePhone in tests, rdclient).
+    public func encode() throws -> Data {
+        let o: [String: Any]
+        switch self {
+        case .confirm: o = ["type": "confirm"]
+        case .takeover: o = ["type": "takeover"]
+        case .ping: o = ["type": "ping"]
+        case let .mouseMove(dx, dy): o = ["type": "mouse_move", "dx": dx, "dy": dy]
+        case let .mouseClick(b): o = ["type": "mouse_click", "button": b.rawValue]
+        case let .mouseDoubleClick(b): o = ["type": "mouse_double_click", "button": b.rawValue]
+        case let .mouseDown(b): o = ["type": "mouse_down", "button": b.rawValue]
+        case let .mouseUp(b): o = ["type": "mouse_up", "button": b.rawValue]
+        case let .scroll(dx, dy): o = ["type": "scroll", "dx": dx, "dy": dy]
+        case let .keyPress(k): o = ["type": "key_press", "key": k]
+        case let .keyCombo(keys): o = ["type": "key_combo", "keys": keys]
+        case let .textInput(t): o = ["type": "text_input", "text": t]
+        case let .media(a): o = ["type": "media", "action": a.rawValue]
+        case let .clipboardSync(t): o = ["type": "clipboard_sync", "text": t]
+        }
+        return try encodeObject(o)
+    }
 }
 
 /// Error codes (PROTOCOL.md §7; `mac_permission_missing` is the Mac app's own accessibility-permission code).
@@ -214,5 +236,30 @@ public enum MacMessage: Equatable {
             s = "{\"type\":\"clipboard_sync\",\"text\":\(jsonString(text))}"
         }
         return Data(s.utf8)
+    }
+
+    /// iPhone-side decoder (FakePhone in tests, rdclient). Unknown fields are ignored.
+    public static func decode(_ data: Data) throws -> MacMessage {
+        let o = try jsonObject(data)
+        switch try str(o, "type") {
+        case "connected": return .connected(name: try str(o, "name"), os: try str(o, "os"))
+        case "pair_result":
+            guard let approved = o["approved"] as? NSNumber, CFGetTypeID(approved) == CFBooleanGetTypeID()
+            else { throw WireError.malformed }
+            let reason: String?
+            switch o["reason"] {
+            case nil, is NSNull: reason = nil
+            case let r as String: reason = r
+            default: throw WireError.malformed
+            }
+            return .pairResult(approved: approved.boolValue, reason: reason)
+        case "busy": return .busy(holder: try str(o, "holder"))
+        case "error":
+            let min = (o["min"] as? NSNumber).flatMap { CFGetTypeID($0) == CFBooleanGetTypeID() ? nil : $0.intValue }
+            return .error(code: try str(o, "code"), min: min)
+        case "pong": return .pong
+        case "clipboard_sync": return .clipboardSync(try str(o, "text"))
+        default: throw WireError.unknownType
+        }
     }
 }
