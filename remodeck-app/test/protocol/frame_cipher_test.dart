@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -65,6 +66,31 @@ void main() {
     // A gap (skipping counter 1) is also rejected.
     final mac2 = _pair(k, k);
     await expectLater(mac2.open(f1), _throwsFrame(FrameError.replay));
+  });
+
+  test('latches closed after any failed open', () async {
+    final k = List.filled(32, 5);
+    final phone = _pair(k, k);
+    final f0 = await phone.seal(utf8.encode('{"type":"confirm"}'));
+    final tampered = Uint8List.fromList(f0)..[10] ^= 0x01;
+
+    // Tag failure, then even the genuine frame is refused.
+    final mac = _pair(k, k);
+    await expectLater(
+      mac.open(tampered),
+      _throwsFrame(FrameError.authenticationFailed),
+    );
+    await expectLater(mac.open(f0), _throwsFrame(FrameError.closed));
+    await expectLater(mac.open(f0), _throwsFrame(FrameError.closed));
+
+    // Counter, size and length failures latch too.
+    final f1 = await phone.seal(utf8.encode('{"type":"ping"}'));
+    final failures = <List<int>>[f1, List.filled(65537, 0), List.filled(3, 0)];
+    for (final bad in failures) {
+      final m = _pair(k, k);
+      await expectLater(m.open(bad), throwsA(isA<FrameException>()));
+      await expectLater(m.open(f0), _throwsFrame(FrameError.closed));
+    }
   });
 
   test('rejects tampered frame', () async {

@@ -147,14 +147,25 @@ class Hello {
     commit: commitment(staticPub, ephemeralPub),
   );
 
-  /// The exact text to send; keep these bytes for `th`.
-  String toJson() => jsonEncode({
-    'type': 'hello',
-    'v': v,
-    'mode': mode.name,
-    'name': name,
-    'commit': base64Encode(commit),
-  });
+  /// The exact UTF-8 payload of the text frame, computed once.
+  ///
+  /// Callers MUST send exactly these bytes (or [toJson], which is the same
+  /// text) and pass these same bytes, unchanged, as `helloBytes` to
+  /// `deriveSessionKeys` (§4.5: `th` covers the bytes actually sent).
+  late final Uint8List bytes = Uint8List.fromList(
+    utf8.encode(
+      jsonEncode({
+        'type': 'hello',
+        'v': v,
+        'mode': mode.name,
+        'name': name,
+        'commit': base64Encode(commit),
+      }),
+    ),
+  );
+
+  /// The text of [bytes].
+  String toJson() => utf8.decode(bytes);
 
   /// Mac-side decoder (tests / reference). Name length is validated.
   static Hello fromJson(String text) {
@@ -179,10 +190,15 @@ class Hello {
 /// Reply to `hello`: either [HelloAck] or a [PlaintextError] (§4.2, §7).
 sealed class HandshakeReply {
   /// Throws [WireException] for anything else or an invalid `hello_ack`.
-  static HandshakeReply decode(String text) {
-    final o = _objectFromString(text);
+  static HandshakeReply decode(String text) => decodeBytes(utf8.encode(text));
+
+  /// Decodes the received payload bytes; a [HelloAck] keeps them as
+  /// [HelloAck.rawBytes].
+  static HandshakeReply decodeBytes(List<int> payload) {
+    final raw = Uint8List.fromList(payload);
+    final o = _object(raw);
     return switch (_str(o, 'type')) {
-      'hello_ack' => HelloAck._fromObject(o),
+      'hello_ack' => HelloAck._fromObject(o, raw),
       'error' => PlaintextError._fromObject(o),
       final t => throw WireException(WireError.unknownType, t),
     };
@@ -203,6 +219,10 @@ class HelloAck implements HandshakeReply {
   /// `e_m.pub`, canonical.
   final Uint8List ephemeralPub;
 
+  /// The exact received payload. Pass it unchanged as `helloAckBytes` to
+  /// `deriveSessionKeys` (never re-serialize, §4.1/§4.5).
+  final Uint8List rawBytes;
+
   HelloAck._(
     this.v,
     this.name,
@@ -210,11 +230,20 @@ class HelloAck implements HandshakeReply {
     this.id,
     this.staticPub,
     this.ephemeralPub,
+    this.rawBytes,
   );
 
-  static HelloAck fromJson(String text) => _fromObject(_objectFromString(text));
+  /// Decodes the received text frame. A WebSocket text frame is valid UTF-8,
+  /// so `utf8.encode(text)` reproduces the received bytes exactly.
+  static HelloAck fromJson(String text) => fromBytes(utf8.encode(text));
 
-  static HelloAck _fromObject(Map<String, dynamic> o) {
+  /// Decodes the received payload bytes (kept as [rawBytes]).
+  static HelloAck fromBytes(List<int> payload) {
+    final raw = Uint8List.fromList(payload);
+    return _fromObject(_object(raw), raw);
+  }
+
+  static HelloAck _fromObject(Map<String, dynamic> o, Uint8List raw) {
     _expectType(o, 'hello_ack');
     final v = _int(o, 'v');
     if (v != protocolVersion) {
@@ -228,7 +257,7 @@ class HelloAck implements HandshakeReply {
     if (id != macIdFromPublicKey(s)) {
       throw WireException(WireError.idMismatch, id);
     }
-    return HelloAck._(v, name, os, id, s, e);
+    return HelloAck._(v, name, os, id, s, e, raw);
   }
 }
 
@@ -301,7 +330,8 @@ abstract final class PairFailureReason {
 
 /// Mac -> iPhone messages (§6.1, §7). [decode] is for the encrypted channel;
 /// plaintext handshake errors come from [HandshakeReply.decode] as
-/// [PlaintextError]. Unknown types decode to [UnknownMacMessage].
+/// [PlaintextError] (not a [MacMessage]). Unknown types decode to
+/// [UnknownMacMessage].
 sealed class MacMessage {
   const MacMessage();
 
@@ -399,7 +429,7 @@ class ClipboardFromMac extends MacMessage {
 /// A plaintext `error` received instead of `hello_ack`: `version_mismatch`
 /// (with [min]), `protocol_error`, `busy_pairing`, `pairing_limited`.
 /// Unauthenticated (§7): never treat as a final failure.
-class PlaintextError extends MacMessage implements HandshakeReply {
+class PlaintextError implements HandshakeReply {
   final String code;
   final int? min;
   const PlaintextError(this.code, {this.min});

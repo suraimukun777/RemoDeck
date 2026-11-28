@@ -15,6 +15,9 @@ enum FrameError {
 
   /// The send counter is exhausted; nothing more may be sent.
   counterExhausted,
+
+  /// A previous [FrameCipher.open] failed; the cipher is latched closed.
+  closed,
 }
 
 class FrameException implements Exception {
@@ -28,8 +31,12 @@ class FrameException implements Exception {
 /// `counter(8, BE) || ChaCha20-Poly1305 ciphertext || tag(16)`,
 /// nonce = `00000000 || counter`, no AAD.
 ///
-/// After any [FrameException] from [open] the connection MUST be closed and
-/// this cipher discarded (§5.2).
+/// After any [FrameException] from [open] the connection MUST be closed (§5.2).
+/// The cipher latches: every later [open] throws [FrameError.closed].
+///
+/// The transport MUST run seal-then-send sequentially (await [seal], send the
+/// frame, then seal the next one) so frames go out in counter order; the
+/// receiver rejects any frame whose counter is not exactly the next one.
 class FrameCipher {
   static const maxFrameBytes = 65536;
   static const _counterBytes = 8;
@@ -45,6 +52,7 @@ class FrameCipher {
   final _aead = Chacha20.poly1305Aead();
   int _sendCounter = 0;
   int _receiveCounter = 0;
+  bool _failed = false;
 
   FrameCipher({required SecretKey sendKey, required SecretKey receiveKey})
     : _sendKey = sendKey,
@@ -79,6 +87,16 @@ class FrameCipher {
   }
 
   Future<Uint8List> open(List<int> frame) async {
+    if (_failed) throw const FrameException(FrameError.closed);
+    try {
+      return await _open(frame);
+    } on FrameException {
+      _failed = true;
+      rethrow;
+    }
+  }
+
+  Future<Uint8List> _open(List<int> frame) async {
     if (frame.length > maxFrameBytes) {
       throw const FrameException(FrameError.tooLarge);
     }
@@ -96,8 +114,8 @@ class FrameCipher {
         expected == _maxCounter) {
       throw const FrameException(FrameError.replay);
     }
-    // Consume the counter before awaiting: a failed frame kills the
-    // connection anyway, and concurrent opens must not share a counter.
+    // Consume the counter before awaiting: a failed frame latches the cipher
+    // anyway, and concurrent opens must not share a counter.
     _receiveCounter++;
     final box = SecretBox(
       bytes.sublist(_counterBytes, bytes.length - _tagBytes),

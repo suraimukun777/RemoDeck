@@ -95,10 +95,17 @@ void main() {
         ephemeralPub: eIPub,
       );
       expect(hello.toJson(), c['hello']);
+      expect(hello.bytes, utf8.encode(c['hello'] as String));
+      expect(identical(hello.bytes, hello.bytes), isTrue); // computed once
       expect(Reveal(s: sIPub, e: eIPub).toJson(), c['reveal']);
 
       // hello_ack decodes and validates.
       final ack = HelloAck.fromJson(c['hello_ack'] as String);
+      expect(ack.rawBytes, utf8.encode(c['hello_ack'] as String));
+      final ackFromBytes = HelloAck.fromBytes(
+        utf8.encode(c['hello_ack'] as String),
+      );
+      expect(ackFromBytes.rawBytes, utf8.encode(c['hello_ack'] as String));
       expect(ack.v, 1);
       expect(ack.os, 'macos');
       expect(ack.id, c['mac_id']);
@@ -149,6 +156,7 @@ void main() {
       '{"type":"hello","v":1,"mode":"pair","name":"iPhone 15 Pro","commit":"pGZxfbu0I72x6lDQqy++hK3x0AztnWOjqPX5AS4rnN8="}',
     );
     expect(utf8.encode(helloText), hasLength(115));
+    expect(hello.bytes, utf8.encode(helloText));
     const helloAckText =
         '{"type":"hello_ack","v":1,"name":"MacBook Pro","os":"macos","id":"19bd195f8fa9ecb9","s":"ew1H2TQn+DERYHgcfHM/2J+IlwrvSQ2KoO4ZpMuKGxQ=","e":"/y7kVgHsG2cxDHeQQEWFrmlzMe7hwfjPJBlzHB//Pms="}';
     expect(utf8.encode(helloAckText), hasLength(186));
@@ -167,8 +175,8 @@ void main() {
       localEphemeral: await _pair(List.filled(32, 0x22)),
       remoteStatic: _pk(ack.staticPub),
       remoteEphemeral: _pk(ack.ephemeralPub),
-      helloBytes: utf8.encode(helloText),
-      helloAckBytes: utf8.encode(helloAckText),
+      helloBytes: hello.bytes,
+      helloAckBytes: ack.rawBytes,
     );
     expect(
       await _bytes(keys.initiatorToResponder),
@@ -385,6 +393,53 @@ void main() {
         'reject_first_frame_not_confirm',
       ]),
     );
+  });
+
+  test('initiator rejects a low-order remote key (zero DH)', () async {
+    // Low-order points from negative_cases, as e_m.pub and as s_m.pub.
+    final lowOrder =
+        negativeCases
+            .where((n) => n['expect'] == 'reject_zero_shared_secret')
+            .map((n) => b64(n['initiator_eph_pub']))
+            .toList();
+    expect(lowOrder, hasLength(5));
+    final sI = await _pair(List.filled(32, 0x11));
+    final eI = await _pair(List.filled(32, 0x22));
+    final sM = _pk(await _pub(List.filled(32, 0x33)));
+    final eM = _pk(await _pub(List.filled(32, 0x44)));
+    final zero = throwsA(
+      isA<HandshakeException>().having(
+        (e) => e.kind,
+        'kind',
+        HandshakeError.zeroSharedSecret,
+      ),
+    );
+    for (final p in lowOrder) {
+      await expectLater(
+        deriveSessionKeys(
+          isInitiator: true,
+          localStatic: sI,
+          localEphemeral: eI,
+          remoteStatic: sM,
+          remoteEphemeral: _pk(p),
+          helloBytes: const [],
+          helloAckBytes: const [],
+        ),
+        zero,
+      );
+      await expectLater(
+        deriveSessionKeys(
+          isInitiator: true,
+          localStatic: sI,
+          localEphemeral: eI,
+          remoteStatic: _pk(p),
+          remoteEphemeral: eM,
+          helloBytes: const [],
+          helloAckBytes: const [],
+        ),
+        zero,
+      );
+    }
   });
 
   test('isCanonicalX25519 accepts canonical edge values', () {

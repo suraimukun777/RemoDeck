@@ -133,6 +133,15 @@ void main() {
   group('HandshakeReply', () {
     test('hello_ack or plaintext error', () {
       expect(HandshakeReply.decode(_ack()), isA<HelloAck>());
+      // Byte-level decode keeps the exact received payload (with whitespace).
+      final spaced = utf8.encode(' ${_ack()} ');
+      final reply = HandshakeReply.decodeBytes(spaced);
+      expect(reply, isA<HelloAck>());
+      expect((reply as HelloAck).rawBytes, spaced);
+      expect(
+        () => HandshakeReply.decodeBytes([0xff]),
+        _throwsWire(WireError.malformed),
+      );
       final vm = HandshakeReply.decode(
         '{"type":"error","code":"version_mismatch","min":1}',
       );
