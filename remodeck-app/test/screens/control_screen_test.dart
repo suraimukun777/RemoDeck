@@ -134,4 +134,31 @@ void main() {
     await t.pump();
     expect(find.text(kAccessibilityBanner), findsOneWidget);
   });
+
+  testWidgets('open sheet is closed when ControlScreen is disposed', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    settings = SettingsStore(await SharedPreferences.getInstance());
+    session = FakeSession();
+    final showControl = ValueNotifier(true);
+    await t.pumpWidget(MaterialApp(
+      home: ValueListenableBuilder<bool>(
+        valueListenable: showControl,
+        builder: (_, v, __) => v
+            ? ControlScreen(
+                session: session,
+                settings: settings,
+                onOpenSettings: () {},
+                trackpadTouching: ValueNotifier(false),
+              )
+            : const Scaffold(body: Text('connect')),
+      ),
+    ));
+    await t.tap(find.byKey(const Key('action_shortcuts')));
+    await t.pumpAndSettle();
+    expect(find.text('コピー'), findsOneWidget);
+    showControl.value = false; // same Navigator stays alive
+    await t.pumpAndSettle();
+    expect(find.text('コピー'), findsNothing);
+    expect(find.text('connect'), findsOneWidget);
+  });
 }

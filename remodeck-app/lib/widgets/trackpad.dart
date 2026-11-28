@@ -54,10 +54,21 @@ class _TrackpadState extends State<Trackpad> {
   @override
   void dispose() {
     _holdTimer?.cancel();
+    if (_isDragging) {
+      _isDragging = false;
+      widget.onMessage(RemoDeckMessage.mouseUp('left'));
+    }
     final t = widget.touching;
     if (t != null && t.value) {
-      // Defer: the notifier's listeners may rebuild during teardown.
-      scheduleMicrotask(() => t.value = false);
+      // Defer: the notifier's listeners may rebuild during teardown. The
+      // owner may have disposed the notifier by then, so guard the write.
+      scheduleMicrotask(() {
+        try {
+          t.value = false;
+        } catch (_) {
+          // Notifier already disposed.
+        }
+      });
     }
     super.dispose();
   }

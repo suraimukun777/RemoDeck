@@ -53,6 +53,7 @@ class _ControlScreenState extends State<ControlScreen> {
 
   @override
   void dispose() {
+    _closeSheet();
     _statusSub?.cancel();
     _clipSub?.cancel();
     _lastFromMac.dispose();
@@ -61,13 +62,36 @@ class _ControlScreenState extends State<ControlScreen> {
 
   void _send(RemoDeckMessage m) => widget.session.send(m);
 
+  ModalBottomSheetRoute<void>? _sheetRoute;
+  NavigatorState? _sheetNavigator;
+
   void _sheet(WidgetBuilder builder) {
-    showModalBottomSheet<void>(
-      context: context,
+    final navigator = Navigator.of(context);
+    final route = ModalBottomSheetRoute<void>(
+      capturedThemes: InheritedTheme.capture(
+        from: context,
+        to: navigator.context,
+      ),
       backgroundColor: const Color(0xFF0F1117),
       isScrollControlled: true,
       builder: (ctx) => SafeArea(child: builder(ctx)),
     );
+    _sheetRoute = route;
+    _sheetNavigator = navigator;
+    navigator.push(route);
+  }
+
+  /// A sheet must not outlive this screen (e.g. the session dropped back to
+  /// the connect screen).
+  void _closeSheet() {
+    final route = _sheetRoute;
+    final nav = _sheetNavigator;
+    _sheetRoute = null;
+    _sheetNavigator = null;
+    if (route == null || nav == null) return;
+    scheduleMicrotask(() {
+      if (nav.mounted && route.isActive) nav.removeRoute(route);
+    });
   }
 
   @override

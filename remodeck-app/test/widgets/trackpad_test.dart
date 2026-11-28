@@ -36,4 +36,53 @@ void main() {
     expect(touching.value, isFalse);
     await tester.pump(const Duration(milliseconds: 500));
   });
+
+  testWidgets('touching is false after pointer cancel', (tester) async {
+    final touching = ValueNotifier(false);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: Trackpad(onMessage: (_) {}, touching: touching)),
+    ));
+    final g = await tester.startGesture(const Offset(100, 100));
+    expect(touching.value, isTrue);
+    await g.cancel();
+    expect(touching.value, isFalse);
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('dispose while touching resets touching, even if notifier is gone',
+      (tester) async {
+    final touching = ValueNotifier(false);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: Trackpad(onMessage: (_) {}, touching: touching)),
+    ));
+    await tester.startGesture(const Offset(100, 100));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(touching.value, isFalse);
+
+    // Owner disposes the notifier right after the trackpad: no throw.
+    final t2 = ValueNotifier(false);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: Trackpad(onMessage: (_) {}, touching: t2)),
+    ));
+    await tester.startGesture(const Offset(100, 100));
+    await tester.pumpWidget(const SizedBox());
+    t2.dispose();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('dispose while dragging sends mouse_up', (tester) async {
+    final sent = <RemoDeckMessage>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: Trackpad(onMessage: sent.add)),
+    ));
+    await tester.startGesture(const Offset(100, 100));
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(sent.map((m) => m.type), contains('mouse_down'));
+    await tester.pumpWidget(const SizedBox());
+    expect(sent.last.type, 'mouse_up');
+    await tester.pump(const Duration(milliseconds: 500));
+  });
 }
