@@ -77,6 +77,8 @@ class _Purchase implements PurchaseGateway {
   @override
   Stream<PurchaseEvent> get statusStream => const Stream.empty();
   @override
+  Stream<PurchaseEvent> get userEvents => const Stream.empty();
+  @override
   Future<void> buyPro() async {}
   @override
   Future<bool> restorePurchases() async => false;

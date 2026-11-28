@@ -13,6 +13,7 @@ import 'package:remodeck/services/settings_store.dart';
 import 'package:remodeck/services/pro_service.dart';
 import 'package:remodeck/services/purchase_service.dart';
 import 'package:remodeck/services/ad_service.dart';
+import 'package:remodeck/services/free_tier_controller.dart';
 import 'package:remodeck/screens/connect_screen.dart';
 import 'package:remodeck/screens/control_screen.dart';
 import 'package:remodeck/widgets/session_listener.dart';
@@ -52,9 +53,8 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
 
   bool _wasConnected =
       false; // connected at some point since the last idle/failed
-  bool _usageTimerStarted = false;
   bool _usageGateShowing = false;
-  bool _awaitingGatePurchase = false;
+  late final FreeTierController _freeTier;
 
   @override
   void initState() {
@@ -78,36 +78,45 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
       try {
         _purchaseService = PurchaseService(_proService);
         _purchaseService!.initialize();
-        _purchaseService!.statusStream.listen((status) {
-          final ctx = navigatorKey.currentContext;
-          if (ctx != null && ctx.mounted) {
-            ScaffoldMessenger.of(ctx).showSnackBar(
-              SnackBar(
-                content: Text(
-                  purchaseEventMessage(AppLocalizations.of(ctx), status),
-                ),
-              ),
-            );
-          }
-          if (_proService.isPro) {
-            _awaitingGatePurchase = false;
-            _adService?.dispose();
-            _adService = null;
-            _timerSub?.cancel();
-            _timerSub = null;
-            if (mounted) setState(() {});
-          } else if (_awaitingGatePurchase &&
-              status != PurchaseEvent.pending) {
-            // Purchase from the usage gate was canceled or failed —
-            // show the gate again so the limit can't be bypassed.
-            _awaitingGatePurchase = false;
-            _usageGate.maybeShowUsageGate();
-          }
-        });
       } catch (e) {
         debugPrint('IAP init failed: $e');
         _purchaseService = null;
       }
+    }
+    _freeTier = FreeTierController(
+      isPro: () => _proService.isPro,
+      isConnected: () => _session.current.state == SessionState.connected,
+      showGate: _usageGate.maybeShowUsageGate,
+      purchase: _purchaseService,
+    );
+    final purchases = _purchaseService;
+    if (purchases != null) {
+      // SnackBars only for purchases / restores the user started.
+      purchases.userEvents.listen((status) {
+        final ctx = navigatorKey.currentContext;
+        if (ctx != null && ctx.mounted) {
+          ScaffoldMessenger.of(ctx).showSnackBar(
+            SnackBar(
+              content: Text(
+                purchaseEventMessage(AppLocalizations.of(ctx), status),
+              ),
+            ),
+          );
+        }
+      });
+      purchases.statusStream.listen((status) {
+        _freeTier.onPurchaseEvent(status);
+        if (_proService.isPro) {
+          _freeTier.clock = null;
+          _adService?.dispose();
+          _adService = null;
+          _timerSub?.cancel();
+          _timerSub = null;
+          if (mounted) setState(() {});
+        }
+      });
+    }
+    if (!kIsWeb) {
 
       // Initialize ad service for non-Pro users
       if (!_proService.isPro) {
@@ -117,6 +126,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
           _timerSub = _adService!.onTimerExpired.listen((_) {
             _usageGate.maybeShowUsageGate();
           });
+          _freeTier.clock = _adService;
         } catch (e) {
           debugPrint('Ad init failed: $e');
           _adService = null;
@@ -150,39 +160,34 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
     switch (state) {
       case AppLifecycleState.resumed:
         _session.onAppResumed();
+        _freeTier.onAppResumed();
         if (_explained && _session.current.state != SessionState.connected) {
           // The browse may have been suspended: restart it.
           _discovery.stop().then((_) => _discovery.start());
         }
       case AppLifecycleState.paused:
         _session.onAppPaused();
+        // Background time is not usage.
+        _freeTier.onAppPaused();
       default:
         break;
     }
   }
 
   void _onSessionStatus(SessionStatus status) {
+    // The 15-minute usage timer counts only while connected (non-Pro).
+    _freeTier.onSessionState(status.state);
     switch (status.state) {
       case SessionState.connected:
         _wasConnected = true;
-        // Start the 15-minute usage timer on first connection (non-Pro only)
-        if (!_proService.isPro) {
-          if (!_usageTimerStarted) {
-            _usageTimerStarted = true;
-            _adService?.startUsageTimer();
-          } else {
-            _adService?.resumeUsageTimer();
-          }
-          _usageGate.onBecameShowable();
-        }
+        if (!_proService.isPro) _usageGate.onBecameShowable();
       case SessionState.failed || SessionState.idle:
         _wasConnected = false;
-        _adService?.pauseUsageTimer();
       case SessionState.connecting ||
           SessionState.reconnecting ||
           SessionState.awaitingApproval:
         // keep the control screen if we were connected
-        _adService?.pauseUsageTimer();
+        break;
     }
     setState(() {});
   }
@@ -213,12 +218,9 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
               onUpgradePro: () {
                 Navigator.of(dialogContext).pop();
                 _usageGateShowing = false;
-                if (_purchaseService == null) {
-                  _usageGate.maybeShowUsageGate();
-                  return;
-                }
-                _awaitingGatePurchase = true;
-                _purchaseService!.buyPro();
+                // Re-shows the gate on error / cancel / timeout; Ask to Buy
+                // (pending) restarts the usage timer.
+                _freeTier.upgradeFromGate();
               },
             ),
           ),
@@ -231,6 +233,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
     _supervisor.dispose();
     _discovery.dispose();
     _timerSub?.cancel();
+    _freeTier.dispose();
     _adService?.dispose();
     _purchaseService?.dispose();
     _sessionSub?.cancel();

@@ -111,6 +111,11 @@ void main() {
     await pump(t);
     Future<double> moveDx() async {
       session.sent.clear();
+      // The trackpad throttles moves by wall clock (16 ms): let real time
+      // pass so the second gesture is not dropped (was flaky).
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 40)),
+      );
       final g = await t.startGesture(const Offset(150, 300));
       await t.pump(const Duration(milliseconds: 30));
       await g.moveBy(const Offset(10, 0));

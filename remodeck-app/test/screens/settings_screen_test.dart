@@ -46,6 +46,8 @@ class FakePurchase implements PurchaseGateway {
   @override
   Stream<PurchaseEvent> get statusStream => ctl.stream;
   @override
+  Stream<PurchaseEvent> get userEvents => ctl.stream;
+  @override
   Future<void> buyPro() async {
     buys++;
     if (throwOnBuy) throw StateError('x');

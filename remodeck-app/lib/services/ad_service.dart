@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:remodeck/services/free_tier_controller.dart';
 import 'package:remodeck/services/usage_timer.dart';
 
 /// Free-tier ads: every [usageDuration] the user chooses between watching a
@@ -10,7 +11,7 @@ import 'package:remodeck/services/usage_timer.dart';
 /// Interstitials are static images or videos skippable after ~5 seconds —
 /// unlike rewarded ads (15–30s, unskippable). To serve static images only,
 /// uncheck "Video" in the ad unit's settings in the AdMob console.
-class AdService {
+class AdService implements UsageClock {
   InterstitialAd? _interstitialAd;
   bool _isLoading = false;
 
@@ -96,11 +97,14 @@ class AdService {
 
   /// Start (or restart) the 15-minute usage timer from the full duration.
   /// [running] false arms it paused until [resumeUsageTimer].
+  @override
   void startUsageTimer({bool running = true}) =>
       _usageTimer.restart(running: running);
 
   /// The timer counts only while connected.
+  @override
   void pauseUsageTimer() => _usageTimer.pause();
+  @override
   void resumeUsageTimer() => _usageTimer.resume();
 
   void dispose() {
