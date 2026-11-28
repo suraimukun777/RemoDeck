@@ -1,0 +1,106 @@
+import XCTest
+@testable import RemoDeckCore
+
+final class ArbiterTests: XCTestCase {
+    private var t = Date(timeIntervalSince1970: 10_000)
+    private func make() -> Arbiter { Arbiter(now: { [unowned self] in self.t }) }
+
+    func test_secondDeviceIsBusyUntilTakeover() {
+        let a = make(); let ia = UUID(), ib = UUID()
+        XCTAssertEqual(a.requestActive(sessionId: ia, deviceName: "A"), .admit)
+        XCTAssertEqual(a.requestActive(sessionId: ib, deviceName: "B"), .busy(holder: "A"))
+        XCTAssertEqual(a.takeover(sessionId: ib, deviceName: "B"), ia)
+        XCTAssertEqual(a.activeDeviceName, "B")
+    }
+
+    func test_releaseFreesSlot() {
+        let a = make(); let ia = UUID()
+        _ = a.requestActive(sessionId: ia, deviceName: "A")
+        a.release(sessionId: UUID())
+        XCTAssertEqual(a.activeDeviceName, "A")
+        a.release(sessionId: ia)
+        XCTAssertNil(a.activeDeviceName)
+        XCTAssertEqual(a.requestActive(sessionId: UUID(), deviceName: "B"), .admit)
+    }
+
+    func test_onlyOnePairInFlight() {
+        let a = make()
+        XCTAssertEqual(a.beginPairing(), .admit)
+        XCTAssertEqual(a.beginPairing(), .busyPairing)
+        a.endPairing()
+        XCTAssertEqual(a.beginPairing(), .admit)
+    }
+
+    func test_pairingBudgetCountsAtHelloAck() {
+        let a = make()
+        for _ in 0..<10 { XCTAssertEqual(a.beginPairing(), .admit); a.endPairing(); t += 1 }
+        XCTAssertEqual(a.beginPairing(), .pairingLimited)
+        t += 51 // 10 admits at t0..t0+9; at t0+10+51 = t0+61 the first (t0) is out
+        XCTAssertEqual(a.beginPairing(), .admit)
+    }
+
+    func test_evictedPairFreesSlotButNotBudget() {
+        let a = make()
+        for _ in 0..<10 { XCTAssertEqual(a.beginPairing(), .admit); a.endPairing() } // dropped each time
+        XCTAssertEqual(a.beginPairing(), .pairingLimited)
+    }
+
+    func test_rateLimitsRepeatedDenials() {
+        let a = make(); let k = Data(repeating: 7, count: 32)
+        XCTAssertTrue(a.canRequestPairing(publicKey: k))
+        a.recordDenial(publicKey: k); a.recordDenial(publicKey: k)
+        XCTAssertTrue(a.canRequestPairing(publicKey: k))
+        a.recordDenial(publicKey: k)
+        XCTAssertFalse(a.canRequestPairing(publicKey: k))
+        XCTAssertTrue(a.canRequestPairing(publicKey: Data(repeating: 8, count: 32)))
+        t += 61
+        XCTAssertTrue(a.canRequestPairing(publicKey: k))
+    }
+}
+
+final class HandshakeLimiterTests: XCTestCase {
+    private let t0 = Date(timeIntervalSince1970: 10_000)
+
+    func test_capEvictsOldestGlobally() {
+        let l = HandshakeLimiter()
+        let ids = (0..<8).map { _ in UUID() }
+        for (i, id) in ids.enumerated() { XCTAssertEqual(l.accept(id: id, ip: "10.0.0.\(i)", now: t0 + Double(i)), []) }
+        let n = UUID()
+        XCTAssertEqual(l.accept(id: n, ip: "10.0.0.99", now: t0 + 9), [ids[0]])
+        XCTAssertEqual(l.accept(id: UUID(), ip: "10.0.0.98", now: t0 + 10), [ids[1]])
+    }
+
+    func test_capEvictsOldestPerIP() {
+        let l = HandshakeLimiter()
+        let a = UUID(), b = UUID(), c = UUID(), other = UUID()
+        XCTAssertEqual(l.accept(id: a, ip: "1.1.1.1", now: t0), [])
+        XCTAssertEqual(l.accept(id: other, ip: "2.2.2.2", now: t0 + 1), [])
+        XCTAssertEqual(l.accept(id: b, ip: "1.1.1.1", now: t0 + 2), [])
+        XCTAssertEqual(l.accept(id: c, ip: "1.1.1.1", now: t0 + 3), [a])
+    }
+
+    func test_confirmedConnectionsNotCounted() {
+        let l = HandshakeLimiter()
+        for i in 0..<20 {
+            let id = UUID()
+            XCTAssertEqual(l.accept(id: id, ip: "1.1.1.1", now: t0 + Double(i)), [])
+            l.confirmed(id: id)
+        }
+        let id = UUID()
+        l.closed(id: id) // unknown id is harmless
+        XCTAssertEqual(l.accept(id: UUID(), ip: "1.1.1.1", now: t0 + 30), [])
+    }
+
+    func test_expiresAfter5s() {
+        let l = HandshakeLimiter()
+        let a = UUID(), b = UUID(), c = UUID()
+        _ = l.accept(id: a, ip: "1.1.1.1", now: t0)
+        _ = l.accept(id: b, ip: "1.1.1.2", now: t0 + 3)
+        _ = l.accept(id: c, ip: "1.1.1.3", now: t0 + 1)
+        l.confirmed(id: c)
+        XCTAssertEqual(l.expired(now: t0 + 4.9), [])
+        XCTAssertEqual(l.expired(now: t0 + 5), [a])
+        l.closed(id: a)
+        XCTAssertEqual(l.expired(now: t0 + 9), [b])
+    }
+}
