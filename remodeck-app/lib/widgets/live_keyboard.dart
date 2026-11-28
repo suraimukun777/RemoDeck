@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:remodeck/input/live_input_differ.dart';
 import 'package:remodeck/models/message.dart';
-import 'package:remodeck/screens/strings_tmp.dart';
+import 'package:remodeck/l10n/messages.dart';
+import 'package:remodeck/theme.dart';
 import 'package:remodeck/widgets/key_accessory_bar.dart';
 
 /// Live keyboard: whatever is typed on the iPhone keyboard goes to the Mac
@@ -114,6 +115,8 @@ class _LiveKeyboardState extends State<LiveKeyboard> {
 
   @override
   Widget build(BuildContext context) {
+    final c = RemoDeckColors.of(context);
+    final hint = AppLocalizations.of(context).liveKeyboardHint;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -127,9 +130,9 @@ class _LiveKeyboardState extends State<LiveKeyboard> {
           margin: const EdgeInsets.fromLTRB(8, 0, 8, 4),
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
-            color: const Color(0xFF1A1D27),
+            color: c.surface,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFF2A2E3B)),
+            border: Border.all(color: c.border),
           ),
           child: Stack(
             alignment: Alignment.centerLeft,
@@ -140,16 +143,15 @@ class _LiveKeyboardState extends State<LiveKeyboard> {
                 builder: (_, v, __) =>
                     v.composing.isValid && !v.composing.isCollapsed
                         ? const SizedBox.shrink()
-                        : const Padding(
-                            key: Key('live_hint'),
-                            padding: EdgeInsets.only(left: 6),
+                        : Padding(
+                            key: const Key('live_hint'),
+                            padding: const EdgeInsets.only(left: 6),
                             child: Text(
-                              kLiveKeyboardHint,
+                              hint,
                               maxLines: 1,
                               softWrap: false,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  color: Color(0xFF475569), fontSize: 13),
+                              style: TextStyle(color: c.textDim, fontSize: 13),
                             ),
                           ),
               ),
@@ -173,8 +175,8 @@ class _LiveKeyboardState extends State<LiveKeyboard> {
                 // the non-null onEditingComplete keeps focus after enter.
                 onEditingComplete: () {},
                 onSubmitted: _onSubmitted,
-                style: const TextStyle(color: Color(0xFFE2E8F0), fontSize: 15),
-                cursorColor: const Color(0xFF3B82F6),
+                style: TextStyle(color: c.text, fontSize: 15),
+                cursorColor: c.primary,
                 decoration: const InputDecoration.collapsed(hintText: null),
               ),
             ],

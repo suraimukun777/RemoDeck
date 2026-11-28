@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
-import 'strings_tmp.dart';
+import '../l10n/messages.dart';
+import '../theme.dart';
+
+/// "482913" -> "482 913".
+String groupSas(String sas) =>
+    sas.length == 6 ? '${sas.substring(0, 3)} ${sas.substring(3)}' : sas;
 
 /// Shown while the user approves the pairing on the Mac.
 class PairingScreen extends StatelessWidget {
@@ -18,6 +23,8 @@ class PairingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final colors = RemoDeckColors.of(context);
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -28,19 +35,20 @@ class PairingScreen extends StatelessWidget {
               if (macName != null)
                 Text(
                   macName!,
+                  key: const Key('pairing_mac_name'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    color: Color(0xFF64748B),
-                  ),
+                  style: TextStyle(fontSize: 16, color: colors.textMuted),
                 ),
               const SizedBox(height: 12),
-              const Text(
-                kAllowOnMac,
+              Text(
+                l.allowOnMac,
                 maxLines: 1,
                 softWrap: false,
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 32),
               if (sas != null)
@@ -63,7 +71,7 @@ class PairingScreen extends StatelessWidget {
               const SizedBox(height: 40),
               TextButton(
                 onPressed: onCancel,
-                child: const Text(kCancel, maxLines: 1, softWrap: false),
+                child: Text(l.cancel, maxLines: 1, softWrap: false),
               ),
             ],
           ),

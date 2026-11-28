@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remodeck/screens/settings_screen.dart';
 import 'package:remodeck/protocol/handshake.dart';
-import 'package:remodeck/screens/strings_tmp.dart';
 import 'package:remodeck/services/identity_store.dart';
 import 'package:remodeck/services/paired_mac_store.dart';
 import 'package:remodeck/services/pro_service.dart';
@@ -13,6 +12,7 @@ import 'package:remodeck/services/purchase_service.dart';
 import 'package:remodeck/services/remote_session.dart';
 import 'package:remodeck/services/settings_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../support/harness.dart';
 
 class FakeSession implements RemoteSession {
   FakeSession(this.paired, this.cur);
@@ -42,9 +42,9 @@ class FakePurchase implements PurchaseGateway {
   final String price;
   int buys = 0, restores = 0;
   bool throwOnBuy = false, restoreResult = true;
-  final ctl = StreamController<String>.broadcast();
+  final ctl = StreamController<PurchaseEvent>.broadcast();
   @override
-  Stream<String> get statusStream => ctl.stream;
+  Stream<PurchaseEvent> get statusStream => ctl.stream;
   @override
   Future<void> buyPro() async {
     buys++;
@@ -102,8 +102,7 @@ void main() {
     t.view.physicalSize = const Size(375 * 3, 800 * 3);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
-    await t.pumpWidget(MaterialApp(
-      home: SettingsScreen(
+    await t.pumpWidget(harness(SettingsScreen(
         settingsStore: settings,
         proService: pro,
         purchaseService: purchase,
@@ -127,10 +126,10 @@ void main() {
 
   testWidgets('theme selector persists', (t) async {
     await pump(t);
-    await t.tap(find.text(kThemeDark));
+    await t.tap(find.text(ja.themeDark));
     await t.pumpAndSettle();
     expect(settings.themeMode.value, ThemeMode.dark);
-    await t.tap(find.text(kThemeLight));
+    await t.tap(find.text(ja.themeLight));
     await t.pumpAndSettle();
     expect(settings.themeMode.value, ThemeMode.light);
   });
@@ -147,7 +146,7 @@ void main() {
 
   testWidgets('no disconnect row when not connected', (t) async {
     await pump(t);
-    expect(find.text(kDisconnectFromMac), findsNothing);
+    expect(find.text(ja.disconnectFromMac), findsNothing);
   });
 
   testWidgets('disconnect row calls disconnect when connected', (t) async {
@@ -155,7 +154,7 @@ void main() {
         status: const SessionStatus(
             state: SessionState.connected, macName: 'My Mac'));
     expect(find.text('My Mac'), findsOneWidget);
-    await t.tap(find.text(kDisconnectFromMac));
+    await t.tap(find.text(ja.disconnectFromMac));
     await t.pumpAndSettle();
     expect(session.disconnects, 1);
   });
@@ -186,14 +185,14 @@ void main() {
     await t.enterText(field, '');
     await t.tap(find.byKey(const Key('device_name_save')));
     await t.pumpAndSettle();
-    expect(find.text(kDeviceNameInvalid), findsOneWidget);
+    expect(find.text(ja.deviceNameInvalid), findsOneWidget);
     expect(await identity.displayName(), 'My Phone');
   });
 
   testWidgets('pro section shows store price, fallback \$2.99', (t) async {
     await pump(t, purchase: FakePurchase('¥480'));
     expect(find.text('広告を消す — ¥480'), findsOneWidget);
-    expect(find.text(kRestorePurchases), findsOneWidget);
+    expect(find.text(ja.restorePurchases), findsOneWidget);
   });
 
   testWidgets('pro section falls back to \$2.99 without a store price', (t) async {
@@ -205,7 +204,7 @@ void main() {
     final p = FakePurchase('\$2.99');
     await pump(t, purchase: p);
     await t.tap(find.text('広告を消す — \$2.99'));
-    await t.tap(find.text(kRestorePurchases));
+    await t.tap(find.text(ja.restorePurchases));
     expect(p.buys, 1);
     expect(p.restores, 1);
   });
@@ -215,27 +214,27 @@ void main() {
     await pump(t, purchase: p);
     await t.tap(find.text('広告を消す — \$2.99'));
     await t.pump();
-    expect(find.text(kPurchaseFailed), findsOneWidget);
+    expect(find.text(ja.purchaseFailed), findsOneWidget);
   });
 
   testWidgets('no purchase service shows unavailable message', (t) async {
     await pump(t);
     await t.tap(find.text('広告を消す — \$2.99'));
     await t.pump();
-    expect(find.text(kPurchaseUnavailable), findsOneWidget);
+    expect(find.text(ja.purchaseUnavailable), findsOneWidget);
     await t.pumpAndSettle(const Duration(seconds: 5));
-    await t.tap(find.text(kRestorePurchases));
+    await t.tap(find.text(ja.restorePurchases));
     await t.pump();
-    expect(find.text(kPurchaseUnavailable), findsOneWidget);
+    expect(find.text(ja.purchaseUnavailable), findsOneWidget);
   });
 
   testWidgets('restore with nothing restored says so', (t) async {
     final p = FakePurchase('\$2.99')..restoreResult = false;
     await pump(t, purchase: p);
-    await t.tap(find.text(kRestorePurchases));
+    await t.tap(find.text(ja.restorePurchases));
     await t.pump();
     await t.pump();
-    expect(find.text(kNothingToRestore), findsOneWidget);
+    expect(find.text(ja.nothingToRestore), findsOneWidget);
   });
 
   testWidgets('saving device name shows confirmation', (t) async {
@@ -243,7 +242,7 @@ void main() {
     await t.enterText(find.byKey(const Key('device_name_field')), 'Pad');
     await t.tap(find.byKey(const Key('device_name_save')));
     await t.pumpAndSettle();
-    expect(find.text(kSaved), findsOneWidget);
+    expect(find.text(ja.saved), findsOneWidget);
   });
 
   testWidgets('sensitivity persists on change end, not while dragging', (t) async {
@@ -260,19 +259,19 @@ void main() {
 
   testWidgets('purchased shows Pro 購入済み only', (t) async {
     await pump(t, prefsInit: {'is_pro': true}, purchase: FakePurchase('\$2.99'));
-    expect(find.text(kProPurchased), findsOneWidget);
+    expect(find.text(ja.proPurchased), findsOneWidget);
     expect(find.textContaining('広告を消す'), findsNothing);
-    expect(find.text(kRestorePurchases), findsNothing);
+    expect(find.text(ja.restorePurchases), findsNothing);
   });
 
   testWidgets('about links open privacy and support', (t) async {
     await pump(t);
-    await t.scrollUntilVisible(find.text(kPrivacyPolicy), 200,
+    await t.scrollUntilVisible(find.text(ja.privacyPolicy), 200,
         scrollable: find.byType(Scrollable).first);
-    await t.tap(find.text(kPrivacyPolicy));
-    await t.scrollUntilVisible(find.text(kSupport), 200,
+    await t.tap(find.text(ja.privacyPolicy));
+    await t.scrollUntilVisible(find.text(ja.support), 200,
         scrollable: find.byType(Scrollable).first);
-    await t.tap(find.text(kSupport));
+    await t.tap(find.text(ja.support));
     expect(opened, [
       'https://remodeck.vercel.app/privacy.html',
       'https://remodeck.vercel.app/',

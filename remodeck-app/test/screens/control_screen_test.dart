@@ -5,11 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remodeck/models/message.dart';
 import 'package:remodeck/screens/control_screen.dart';
-import 'package:remodeck/screens/strings_tmp.dart';
 import 'package:remodeck/services/remote_session.dart';
 import 'package:remodeck/services/settings_store.dart';
 import 'package:remodeck/widgets/trackpad.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../support/harness.dart';
 
 class FakeSession implements RemoteSession {
   final ctl = StreamController<SessionStatus>.broadcast();
@@ -44,8 +44,7 @@ void main() {
     t.view.physicalSize = const Size(375 * 3, 800 * 3);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
-    await t.pumpWidget(MaterialApp(
-      home: ControlScreen(
+    await t.pumpWidget(harness(ControlScreen(
         session: session,
         settings: settings,
         onOpenSettings: () {},
@@ -78,7 +77,7 @@ void main() {
 
     await t.tap(find.byKey(const Key('action_clipboard')));
     await t.pumpAndSettle();
-    expect(find.text(kSendToMac), findsOneWidget);
+    expect(find.text(ja.sendToMac), findsOneWidget);
   });
 
   testWidgets('tapping a shortcut sends key_combo with os modifier', (t) async {
@@ -159,12 +158,12 @@ void main() {
 
   testWidgets('banner shows when accessibility permission missing', (t) async {
     await pump(t);
-    expect(find.text(kAccessibilityBanner), findsNothing);
+    expect(find.text(ja.accessibilityBanner), findsNothing);
     session.cur = const SessionStatus(
         state: SessionState.connected, macPermissionMissing: true);
     session.ctl.add(session.cur);
     await t.pump();
-    expect(find.text(kAccessibilityBanner), findsOneWidget);
+    expect(find.text(ja.accessibilityBanner), findsOneWidget);
   });
 
   testWidgets('open sheet is closed when ControlScreen is disposed', (t) async {
@@ -172,8 +171,7 @@ void main() {
     settings = SettingsStore(await SharedPreferences.getInstance());
     session = FakeSession();
     final showControl = ValueNotifier(true);
-    await t.pumpWidget(MaterialApp(
-      home: ValueListenableBuilder<bool>(
+    await t.pumpWidget(harness(ValueListenableBuilder<bool>(
         valueListenable: showControl,
         builder: (_, v, __) => v
             ? ControlScreen(
@@ -192,5 +190,33 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('コピー'), findsNothing);
     expect(find.text('connect'), findsOneWidget);
+  });
+
+  testWidgets('connection dot and sheet barrier have localized semantics', (
+    t,
+  ) async {
+    final handle = t.ensureSemantics();
+    await pump(t);
+    expect(find.bySemanticsLabel(ja.connectionConnected), findsOneWidget);
+    await t.tap(find.byKey(const Key('action_media')));
+    await t.pumpAndSettle();
+    expect(find.bySemanticsLabel(ja.closeSheet), findsOneWidget);
+    handle.dispose();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('English locale shows English labels', (t) async {
+    await pump(t);
+    await t.pumpWidget(harness(
+      ControlScreen(
+        session: session,
+        settings: settings,
+        onOpenSettings: () {},
+        trackpadTouching: ValueNotifier(false),
+      ),
+      locale: const Locale('en'),
+    ));
+    expect(find.text('Keyboard'), findsOneWidget);
+    expect(find.text('Shortcuts'), findsOneWidget);
+    expect(find.text('Clipboard'), findsOneWidget);
   });
 }

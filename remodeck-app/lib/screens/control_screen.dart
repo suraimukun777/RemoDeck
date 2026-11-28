@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:remodeck/models/message.dart';
-import 'package:remodeck/screens/strings_tmp.dart';
+import 'package:remodeck/l10n/messages.dart';
 import 'package:remodeck/services/remote_session.dart';
 import 'package:remodeck/services/settings_store.dart';
+import 'package:remodeck/theme.dart';
 import 'package:remodeck/widgets/action_bar.dart';
 import 'package:remodeck/widgets/clipboard_sheet.dart';
 import 'package:remodeck/widgets/connection_indicator.dart';
@@ -72,7 +73,8 @@ class _ControlScreenState extends State<ControlScreen> {
         from: context,
         to: navigator.context,
       ),
-      backgroundColor: const Color(0xFF0F1117),
+      backgroundColor: RemoDeckColors.of(context).background,
+      barrierLabel: AppLocalizations.of(context).closeSheet,
       isScrollControlled: true,
       builder: (ctx) => SafeArea(child: builder(ctx)),
     );
@@ -133,6 +135,7 @@ class _ControlScreenState extends State<ControlScreen> {
   }
 
   Widget _topBar() {
+    final colors = RemoDeckColors.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Row(
@@ -146,8 +149,8 @@ class _ControlScreenState extends State<ControlScreen> {
               maxLines: 1,
               softWrap: false,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Color(0xFFE2E8F0),
+              style: TextStyle(
+                color: colors.text,
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
               ),
@@ -155,8 +158,8 @@ class _ControlScreenState extends State<ControlScreen> {
           ),
           IconButton(
             key: const Key('btn_settings'),
-            tooltip: kSettings,
-            icon: const Icon(Icons.settings, color: Color(0xFF64748B)),
+            tooltip: AppLocalizations.of(context).settings,
+            icon: Icon(Icons.settings, color: colors.textMuted),
             onPressed: widget.onOpenSettings,
           ),
         ],
@@ -165,21 +168,31 @@ class _ControlScreenState extends State<ControlScreen> {
   }
 
   Widget _banner() {
+    final colors = RemoDeckColors.of(context);
     return Container(
       key: const Key('permission_banner'),
       width: double.infinity,
       margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+        color: colors.warning.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: colors.warning.withValues(alpha: 0.3)),
       ),
-      child: const Text(
-        kAccessibilityBanner,
-        maxLines: 1,
-        softWrap: false,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: Color(0xFFF59E0B), fontSize: 13),
+      child: Row(
+        children: [
+          Icon(Icons.warning_amber_rounded, color: colors.warning, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              AppLocalizations.of(context).accessibilityBanner,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: colors.text, fontSize: 13),
+            ),
+          ),
+        ],
       ),
     );
   }

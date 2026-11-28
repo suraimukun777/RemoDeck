@@ -2,10 +2,13 @@ import 'dart:async';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:remodeck/services/pro_service.dart';
 
+/// Store events; the UI turns them into localized messages.
+enum PurchaseEvent { activated, pending, failed, canceled, error, unavailable }
+
 /// What the settings screen needs from the store.
 abstract class PurchaseGateway {
   String get price;
-  Stream<String> get statusStream;
+  Stream<PurchaseEvent> get statusStream;
   Future<void> buyPro();
   /// True if a previous purchase was restored.
   Future<bool> restorePurchases();
@@ -21,9 +24,9 @@ class PurchaseService implements PurchaseGateway {
   final ProService _proService;
   StreamSubscription<List<PurchaseDetails>>? _subscription;
 
-  final _statusController = StreamController<String>.broadcast();
+  final _statusController = StreamController<PurchaseEvent>.broadcast();
   @override
-  Stream<String> get statusStream => _statusController.stream;
+  Stream<PurchaseEvent> get statusStream => _statusController.stream;
 
   ProductDetails? _proProduct;
   bool get isAvailable => _proProduct != null;
@@ -40,7 +43,7 @@ class PurchaseService implements PurchaseGateway {
       _subscription = _iap.purchaseStream.listen(
         _onPurchaseUpdate,
         onError: (error) {
-          _statusController.add('Purchase error');
+          _statusController.add(PurchaseEvent.error);
         },
       );
 
@@ -60,7 +63,7 @@ class PurchaseService implements PurchaseGateway {
   @override
   Future<void> buyPro() async {
     if (_proProduct == null) {
-      _statusController.add('Product not available');
+      _statusController.add(PurchaseEvent.unavailable);
       return;
     }
     final purchaseParam = PurchaseParam(productDetails: _proProduct!);
@@ -90,7 +93,7 @@ class PurchaseService implements PurchaseGateway {
           case PurchaseStatus.purchased:
           case PurchaseStatus.restored:
             _proService.activatePro();
-            _statusController.add('Pro activated!');
+            _statusController.add(PurchaseEvent.activated);
             if (purchase.status == PurchaseStatus.restored &&
                 _restoreWaiter?.isCompleted == false) {
               _restoreWaiter!.complete(true);
@@ -100,13 +103,13 @@ class PurchaseService implements PurchaseGateway {
             }
             break;
           case PurchaseStatus.error:
-            _statusController.add('Purchase failed');
+            _statusController.add(PurchaseEvent.failed);
             break;
           case PurchaseStatus.pending:
-            _statusController.add('Processing...');
+            _statusController.add(PurchaseEvent.pending);
             break;
           case PurchaseStatus.canceled:
-            _statusController.add('Purchase canceled');
+            _statusController.add(PurchaseEvent.canceled);
             break;
         }
       }

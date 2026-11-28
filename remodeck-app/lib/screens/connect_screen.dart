@@ -9,9 +9,12 @@ import '../services/discovery_service.dart';
 import '../services/paired_mac_store.dart';
 import '../services/remote_session.dart';
 import '../services/session_supervisor.dart' show kLocalNetworkExplainedKey;
+import '../l10n/messages.dart';
+import '../theme.dart';
 import 'pairing_screen.dart';
-import 'strings_tmp.dart';
 
+/// Example shown in the manual-entry field (not translated).
+const kManualHint = '192.168.1.100:8765';
 
 Future<void> _launchUrl(String url) async {
   await launchUrl(Uri.parse(url));
@@ -120,6 +123,7 @@ class _ConnectFlowState extends State<ConnectFlow> {
     final at = await showModalBottomSheet<MacEndpoint>(
       context: context,
       isScrollControlled: true,
+      barrierLabel: AppLocalizations.of(context).closeSheet,
       builder: (_) => const _ManualSheet(),
     );
     if (at != null) _connectTo(at);
@@ -138,32 +142,38 @@ class _ConnectFlowState extends State<ConnectFlow> {
     return _list();
   }
 
-  Widget _explanation() => Scaffold(
-    body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.wifi_find, size: 56),
-            const SizedBox(height: 24),
-            const Text(
-              kExplainLocalNetwork,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 16, height: 1.5),
-            ),
-            const SizedBox(height: 32),
-            FilledButton(
-              onPressed: _continue,
-              child: const Text(kContinue, maxLines: 1, softWrap: false),
-            ),
-          ],
+  Widget _explanation() {
+    final l = AppLocalizations.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.wifi_find, size: 56),
+              const SizedBox(height: 24),
+              Text(
+                l.explainLocalNetwork,
+                key: const Key('explain_body'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 16, height: 1.5),
+              ),
+              const SizedBox(height: 32),
+              FilledButton(
+                onPressed: _continue,
+                child: Text(l.continueButton, maxLines: 1, softWrap: false),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _list() {
+    final l = AppLocalizations.of(context);
+    final colors = RemoDeckColors.of(context);
     final denied = widget.discovery.localNetworkLikelyDenied;
     final connecting =
         _status.state == SessionState.connecting ||
@@ -176,12 +186,12 @@ class _ConnectFlowState extends State<ConnectFlow> {
               padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      kNearbyPcs,
+                      l.nearbyPcs,
                       maxLines: 1,
                       softWrap: false,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
                       ),
@@ -204,20 +214,21 @@ class _ConnectFlowState extends State<ConnectFlow> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
                 title: Text(
-                  _status.macName ?? kConnecting,
+                  _status.macName ?? l.connecting,
+                  key: const Key('connecting_mac_name'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 subtitle: Text(
                   _status.state == SessionState.reconnecting
-                      ? kReconnecting
-                      : kConnecting,
+                      ? l.reconnecting
+                      : l.connecting,
                   maxLines: 1,
                   softWrap: false,
                 ),
                 trailing: TextButton(
                   onPressed: widget.session.disconnect,
-                  child: const Text(kStop, maxLines: 1, softWrap: false),
+                  child: Text(l.stop, maxLines: 1, softWrap: false),
                 ),
               ),
             Expanded(
@@ -225,12 +236,13 @@ class _ConnectFlowState extends State<ConnectFlow> {
                   denied
                       ? _deniedHint()
                       : _macs.isEmpty
-                      ? const Padding(
-                        padding: EdgeInsets.all(24),
+                      ? Padding(
+                        padding: const EdgeInsets.all(24),
                         child: Text(
-                          kNothingFound,
+                          l.nothingFound,
+                          key: const Key('nothing_found_body'),
                           style: TextStyle(
-                            color: Color(0xFF64748B),
+                            color: colors.textMuted,
                             height: 1.5,
                           ),
                         ),
@@ -243,21 +255,17 @@ class _ConnectFlowState extends State<ConnectFlow> {
                 width: double.infinity,
                 child: OutlinedButton(
                   onPressed: _manual,
-                  child: const Text(
-                    kManualConnect,
-                    maxLines: 1,
-                    softWrap: false,
-                  ),
+                  child: Text(l.manualConnect, maxLines: 1, softWrap: false),
                 ),
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.only(bottom: 16),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
               child: Text(
-                kPcAppHint,
+                l.pcAppHint,
                 maxLines: 1,
                 softWrap: false,
-                style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                style: TextStyle(color: colors.textMuted, fontSize: 12),
               ),
             ),
           ],
@@ -266,33 +274,40 @@ class _ConnectFlowState extends State<ConnectFlow> {
     );
   }
 
-  Widget _deniedHint() => Padding(
-    padding: const EdgeInsets.all(24),
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const Text(kLocalNetworkNeeded, maxLines: 1, softWrap: false),
-        const SizedBox(height: 12),
-        FilledButton(
-          onPressed: () => widget.openUrl('app-settings:'),
-          child: const Text(kOpenSettings, maxLines: 1, softWrap: false),
-        ),
-      ],
-    ),
-  );
+  Widget _deniedHint() {
+    final l = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(l.localNetworkNeeded, maxLines: 1, softWrap: false),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: () => widget.openUrl('app-settings:'),
+            child: Text(l.openSettings, maxLines: 1, softWrap: false),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _row(DiscoveredMac m) {
+    final l = AppLocalizations.of(context);
     final blocked = m.versionMismatch;
     return ListTile(
       enabled: !blocked,
       leading: const Icon(Icons.desktop_mac),
       title: Text(
         m.endpoint.name,
+        key: const Key('mac_row_name'),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(
-        blocked ? kVersionMismatchRow : (m.isPaired ? kPaired : kTapToConnect),
+        blocked
+            ? l.versionMismatchRow
+            : (m.isPaired ? l.paired : l.tapToConnect),
         maxLines: 1,
         softWrap: false,
       ),
@@ -330,6 +345,7 @@ class _ManualSheetState extends State<_ManualSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         24,
@@ -354,7 +370,7 @@ class _ManualSheetState extends State<_ManualSheet> {
             onPressed: () => setState(() => _scan = !_scan),
             icon: Icon(_scan ? Icons.close : Icons.qr_code_scanner),
             label: Text(
-              _scan ? kCloseScanner : kScanQr,
+              _scan ? l.closeScanner : l.scanQr,
               maxLines: 1,
               softWrap: false,
             ),
@@ -365,7 +381,9 @@ class _ManualSheetState extends State<_ManualSheet> {
             autocorrect: false,
             decoration: InputDecoration(
               hintText: kManualHint,
-              errorText: _invalid ? kManualInvalid : null,
+              hintMaxLines: 1,
+              errorText: _invalid ? l.manualInvalid : null,
+              errorMaxLines: 1,
             ),
             onChanged: (_) {
               if (_invalid) setState(() => _invalid = false);
@@ -375,7 +393,7 @@ class _ManualSheetState extends State<_ManualSheet> {
           const SizedBox(height: 12),
           FilledButton(
             onPressed: () => _submit(_ctl.text),
-            child: const Text(kConnect, maxLines: 1, softWrap: false),
+            child: Text(l.connect, maxLines: 1, softWrap: false),
           ),
         ],
       ),

@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:remodeck/services/haptics.dart';
 import 'package:remodeck/input/shortcuts.dart';
 import 'package:remodeck/models/message.dart';
-import 'package:remodeck/screens/strings_tmp.dart';
+import 'package:remodeck/l10n/messages.dart';
+import 'package:remodeck/theme.dart';
 
 /// Grid of one-tap shortcuts for the connected Mac's OS.
 class ShortcutsSheet extends StatelessWidget {
@@ -14,6 +15,8 @@ class ShortcutsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = shortcutsFor(os);
+    final l = AppLocalizations.of(context);
+    final c = RemoDeckColors.of(context);
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: GridView.count(
@@ -26,8 +29,11 @@ class ShortcutsSheet extends StatelessWidget {
         children: [
           for (final s in items)
             Material(
-              color: const Color(0xFF1A1D27),
-              borderRadius: BorderRadius.circular(12),
+              color: c.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(color: c.border),
+              ),
               child: InkWell(
                 key: Key('shortcut_${s.labelKey}'),
                 borderRadius: BorderRadius.circular(12),
@@ -44,15 +50,15 @@ class ShortcutsSheet extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(s.icon, color: const Color(0xFF3B82F6), size: 22),
+                      Icon(s.icon, color: c.primary, size: 22),
                       const SizedBox(height: 4),
                       Text(
-                        kShortcutLabels[s.labelKey]!,
+                        shortcutLabel(l, s.labelKey),
                         maxLines: 1,
                         softWrap: false,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFFE2E8F0),
+                        style: TextStyle(
+                          color: c.text,
                           fontSize: 11,
                         ),
                       ),

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:remodeck/l10n/messages.dart';
+import 'package:remodeck/theme.dart';
 
+/// Free tier: every 15 minutes, watch a short ad or upgrade to Pro.
 class UsageTimerDialog extends StatelessWidget {
   final VoidCallback onWatchAd;
   final VoidCallback onUpgradePro;
@@ -12,21 +15,27 @@ class UsageTimerDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final c = RemoDeckColors.of(context);
     return AlertDialog(
-      backgroundColor: const Color(0xFF1A1D27),
-      title: const Text(
-        'Continue Using RemoDeck',
-        style: TextStyle(color: Color(0xFFE2E8F0), fontSize: 18),
+      backgroundColor: c.surface,
+      title: Text(
+        l.usageGateTitle,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: c.text, fontSize: 18),
         textAlign: TextAlign.center,
       ),
-      content: const Column(
+      content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.timer, size: 48, color: Color(0xFF3B82F6)),
-          SizedBox(height: 16),
+          Icon(Icons.timer, size: 48, color: c.primary),
+          const SizedBox(height: 16),
           Text(
-            'Watch a short ad to keep using RemoDeck for another 15 minutes, or upgrade to Pro to remove ads forever.',
-            style: TextStyle(color: Color(0xFF64748B), fontSize: 14),
+            l.usageGateBody,
+            key: const Key('usage_gate_body'),
+            style: TextStyle(color: c.textMuted, fontSize: 14),
             textAlign: TextAlign.center,
           ),
         ],
@@ -38,10 +47,10 @@ class UsageTimerDialog extends StatelessWidget {
             ElevatedButton.icon(
               onPressed: onWatchAd,
               icon: const Icon(Icons.ad_units),
-              label: const Text('Watch Short Ad (+15 min)'),
+              label: Text(l.usageGateWatchAd, maxLines: 1, softWrap: false),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF3B82F6),
-                foregroundColor: Colors.white,
+                backgroundColor: c.primary,
+                foregroundColor: c.onPrimary,
                 padding: const EdgeInsets.symmetric(vertical: 12),
               ),
             ),
@@ -49,10 +58,10 @@ class UsageTimerDialog extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: onUpgradePro,
               icon: const Icon(Icons.star),
-              label: const Text('Upgrade to Pro (No Ads)'),
+              label: Text(l.usageGateUpgrade, maxLines: 1, softWrap: false),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF3B82F6),
-                side: const BorderSide(color: Color(0xFF3B82F6)),
+                foregroundColor: c.primary,
+                side: BorderSide(color: c.primary),
                 padding: const EdgeInsets.symmetric(vertical: 12),
               ),
             ),

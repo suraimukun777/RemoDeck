@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:remodeck/services/haptics.dart';
 import 'package:remodeck/models/message.dart';
+import 'package:remodeck/theme.dart';
 
 /// Media sheet — playback controls + volume row.
 class MediaSheet extends StatefulWidget {
@@ -15,12 +16,7 @@ class MediaSheet extends StatefulWidget {
 class _MediaSheetState extends State<MediaSheet> {
   double _volume = 0.5;
 
-  // Design tokens
-  static const _surface = Color(0xFF1A1D27);
-  static const _primary = Color(0xFF3B82F6);
-  static const _text = Color(0xFFE2E8F0);
-  static const _textMuted = Color(0xFF64748B);
-  static const _border = Color(0xFF2A2E3B);
+  RemoDeckColors get _c => RemoDeckColors.of(context);
 
   void _sendMedia(String action) {
     widget.onMessage(RemoDeckMessage.media(action));
@@ -65,7 +61,7 @@ class _MediaSheetState extends State<MediaSheet> {
               IconButton(
                 icon: Icon(
                   _volume == 0 ? Icons.volume_off : Icons.volume_mute,
-                  color: _textMuted,
+                  color: _c.textMuted,
                   size: 28,
                 ),
                 onPressed: () {
@@ -75,7 +71,7 @@ class _MediaSheetState extends State<MediaSheet> {
                 },
               ),
               IconButton(
-                icon: Icon(Icons.remove, color: _textMuted, size: 20),
+                icon: Icon(Icons.remove, color: _c.textMuted, size: 20),
                 onPressed: () {
                   Haptics.light();
                   _sendMedia('vol_down');
@@ -85,9 +81,9 @@ class _MediaSheetState extends State<MediaSheet> {
               Expanded(
                 child: SliderTheme(
                   data: SliderThemeData(
-                    activeTrackColor: _primary,
-                    inactiveTrackColor: _border,
-                    thumbColor: _primary,
+                    activeTrackColor: _c.primary,
+                    inactiveTrackColor: _c.border,
+                    thumbColor: _c.primary,
                     trackHeight: 4,
                     thumbShape: const RoundSliderThumbShape(
                       enabledThumbRadius: 8,
@@ -102,7 +98,7 @@ class _MediaSheetState extends State<MediaSheet> {
                 ),
               ),
               IconButton(
-                icon: Icon(Icons.add, color: _textMuted, size: 20),
+                icon: Icon(Icons.add, color: _c.textMuted, size: 20),
                 onPressed: () {
                   Haptics.light();
                   _sendMedia('vol_up');
@@ -131,17 +127,17 @@ class _MediaSheetState extends State<MediaSheet> {
           Haptics.medium();
           onPressed();
         },
-        color: isPrimary ? _primary : _text,
+        color: isPrimary ? _c.primary : _c.text,
         style: IconButton.styleFrom(
           backgroundColor: isPrimary
-              ? _primary.withValues(alpha: 0.15)
-              : _surface,
+              ? _c.primary.withValues(alpha: 0.15)
+              : _c.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(size / 2),
             side: BorderSide(
               color: isPrimary
-                  ? _primary.withValues(alpha: 0.3)
-                  : _border,
+                  ? _c.primary.withValues(alpha: 0.3)
+                  : _c.border,
             ),
           ),
         ),

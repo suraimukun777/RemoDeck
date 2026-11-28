@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 
-/// Haptic feedback gated by the user's "触覚" setting.
+/// Haptic feedback gated by the user's haptics setting.
 ///
 /// [SettingsStore] keeps [enabled] in sync with the stored preference.
 class Haptics {

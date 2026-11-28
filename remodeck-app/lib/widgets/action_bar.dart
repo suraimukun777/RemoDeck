@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:remodeck/services/haptics.dart';
-import 'package:remodeck/screens/strings_tmp.dart';
+import 'package:remodeck/l10n/messages.dart';
+import 'package:remodeck/theme.dart';
 
-/// Bottom bar under the trackpad: キーボード / ショートカット / メディア / コピペ.
+/// Bottom bar under the trackpad: keyboard / shortcuts / media / clipboard.
 class ActionBar extends StatelessWidget {
   const ActionBar({
     super.key,
@@ -19,17 +20,25 @@ class ActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final c = RemoDeckColors.of(context);
     return Row(
       children: [
-        _item(const Key('action_keyboard'), Icons.keyboard, kKeyboard, onKeyboard),
-        _item(const Key('action_shortcuts'), Icons.bolt, kShortcuts, onShortcuts),
-        _item(const Key('action_media'), Icons.music_note, kMedia, onMedia),
-        _item(const Key('action_clipboard'), Icons.content_paste, kClipboard, onClipboard),
+        _item(c, const Key('action_keyboard'), Icons.keyboard, l.keyboard, onKeyboard),
+        _item(c, const Key('action_shortcuts'), Icons.bolt, l.shortcuts, onShortcuts),
+        _item(c, const Key('action_media'), Icons.music_note, l.media, onMedia),
+        _item(c, const Key('action_clipboard'), Icons.content_paste, l.clipboard, onClipboard),
       ],
     );
   }
 
-  Widget _item(Key key, IconData icon, String label, VoidCallback onTap) {
+  Widget _item(
+    RemoDeckColors c,
+    Key key,
+    IconData icon,
+    String label,
+    VoidCallback onTap,
+  ) {
     return Expanded(
       child: InkWell(
         key: key,
@@ -42,14 +51,14 @@ class ActionBar extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, color: const Color(0xFFE2E8F0), size: 24),
+              Icon(icon, color: c.text, size: 24),
               const SizedBox(height: 4),
               Text(
                 label,
                 maxLines: 1,
                 softWrap: false,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+                style: TextStyle(color: c.textSecondary, fontSize: 11),
               ),
             ],
           ),

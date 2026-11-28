@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:remodeck/services/haptics.dart';
-import 'package:remodeck/screens/strings_tmp.dart';
+import 'package:remodeck/theme.dart';
 
 /// Mac modifier / special keys shown above the iPhone keyboard.
 ///
@@ -25,13 +25,24 @@ class KeyAccessoryBar extends StatelessWidget {
   final ValueChanged<String> onModifier;
   final ValueChanged<String> onKey;
 
-  static const _surface = Color(0xFF1A1D27);
-  static const _border = Color(0xFF2A2E3B);
-  static const _primary = Color(0xFF3B82F6);
-  static const _text = Color(0xFFE2E8F0);
+  /// Key labels, keyed by PROTOCOL §6.3 key name (symbols; not translated).
+  static const labels = <String, String>{
+    'esc': 'esc',
+    'tab': 'tab',
+    'cmd': '⌘',
+    'opt': '⌥',
+    'ctrl': '⌃',
+    'shift': '⇧',
+    'left': '←',
+    'up': '↑',
+    'down': '↓',
+    'right': '→',
+    'backspace': '⌫',
+  };
 
   @override
   Widget build(BuildContext context) {
+    final c = RemoDeckColors.of(context);
     return SizedBox(
       height: 44,
       child: SingleChildScrollView(
@@ -40,7 +51,7 @@ class KeyAccessoryBar extends StatelessWidget {
         child: Row(
           children: [
             for (final k in keys) ...[
-              _key(k),
+              _key(c, k),
               if (k != keys.last) const SizedBox(width: 4),
             ],
           ],
@@ -49,20 +60,20 @@ class KeyAccessoryBar extends StatelessWidget {
     );
   }
 
-  Widget _key(String name) {
+  Widget _key(RemoDeckColors c, String name) {
     final isMod = modifiers.contains(name);
     final on = isMod && armed.contains(name);
-    final label = kAccessoryKeyLabels[name]!;
+    final label = labels[name]!;
     return Semantics(
       key: Key('acc_${name}_sem'),
       button: true,
       toggled: isMod ? on : null,
       label: name,
       child: Material(
-        color: on ? _primary : _surface,
+        color: on ? c.primary : c.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
-          side: BorderSide(color: on ? _primary : _border),
+          side: BorderSide(color: on ? c.primary : c.border),
         ),
         child: InkWell(
           key: Key('acc_$name'),
@@ -83,7 +94,7 @@ class KeyAccessoryBar extends StatelessWidget {
                   maxLines: 1,
                   softWrap: false,
                   style: TextStyle(
-                    color: on ? Colors.white : _text,
+                    color: on ? c.onPrimary : c.text,
                     fontSize: 15,
                     fontWeight: on ? FontWeight.w700 : FontWeight.w500,
                   ),

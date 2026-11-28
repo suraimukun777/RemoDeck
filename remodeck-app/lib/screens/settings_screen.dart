@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:remodeck/screens/strings_tmp.dart';
+import 'package:remodeck/l10n/messages.dart';
 import 'package:remodeck/services/identity_store.dart';
 import 'package:remodeck/services/paired_mac_store.dart';
 import 'package:remodeck/services/pro_service.dart';
 import 'package:remodeck/services/purchase_service.dart';
 import 'package:remodeck/services/remote_session.dart';
 import 'package:remodeck/services/settings_store.dart';
+import 'package:remodeck/theme.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 const kPrivacyUrl = 'https://remodeck.vercel.app/privacy.html';
@@ -49,17 +50,14 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  static const _surface = Color(0xFF1A1D27);
-  static const _primary = Color(0xFF3B82F6);
-  static const _text = Color(0xFFE2E8F0);
-  static const _textMuted = Color(0xFF64748B);
-  static const _border = Color(0xFF2A2E3B);
+  RemoDeckColors get _c => RemoDeckColors.of(context);
+  AppLocalizations get _l => AppLocalizations.of(context);
 
   final _nameCtl = TextEditingController();
   String? _nameError;
   bool _nameSaved = false;
   List<PairedMac> _macs = const [];
-  StreamSubscription<String>? _purchaseSub;
+  StreamSubscription<PurchaseEvent>? _purchaseSub;
   StreamSubscription<SessionStatus>? _statusSub;
   late SessionStatus _status = widget.session.current;
 
@@ -108,7 +106,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } on ArgumentError {
       if (!mounted) return;
       setState(() {
-        _nameError = kDeviceNameInvalid;
+        _nameError = _l.deviceNameInvalid;
         _nameSaved = false;
       });
     }
@@ -130,23 +128,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _buy() async {
     final svc = widget.purchaseService;
-    if (svc == null) return _toast(kPurchaseUnavailable);
+    if (svc == null) return _toast(_l.purchaseUnavailable);
     try {
       await svc.buyPro();
     } catch (_) {
-      _toast(kPurchaseFailed);
+      _toast(_l.purchaseFailed);
     }
   }
 
   Future<void> _restore() async {
     final svc = widget.purchaseService;
-    if (svc == null) return _toast(kPurchaseUnavailable);
+    if (svc == null) return _toast(_l.purchaseUnavailable);
     try {
       final restored = await svc.restorePurchases();
-      if (!restored && !_isPro) _toast(kNothingToRestore);
+      if (!restored && !_isPro) _toast(_l.nothingToRestore);
       if (mounted) setState(() {});
     } catch (_) {
-      _toast(kPurchaseFailed);
+      _toast(_l.purchaseFailed);
     }
   }
 
@@ -156,31 +154,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          kSettings,
+        title: Text(
+          _l.settings,
           maxLines: 1,
-          style: TextStyle(color: _text, fontWeight: FontWeight.bold),
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: _c.text, fontWeight: FontWeight.bold),
         ),
-        iconTheme: const IconThemeData(color: _text),
+        iconTheme: IconThemeData(color: _c.text),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           if (_connected) ...[
-            _header(kConnectedMac),
+            _header(_l.connectedMac),
             _card([
               ListTile(
                 title: Text(
                   _status.macName ?? '',
+                  key: const Key('settings_mac_name'),
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: _text),
+                  style: TextStyle(color: _c.text),
                 ),
               ),
               _divider,
               ListTile(
-                title: _label(kDisconnectFromMac, color: const Color(0xFFEF4444)),
+                title: _label(_l.disconnectFromMac, color: _c.error),
                 onTap: () {
                   widget.session.disconnect();
                   Navigator.of(context).maybePop();
@@ -188,33 +189,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ]),
           ],
-          _header(kDisplay),
+          _header(_l.display),
           _card([_themeRow()]),
-          _header(kTrackpadSection),
+          _header(_l.trackpad),
           _card([_sensitivityRow(), _divider, _hapticsRow()]),
-          _header(kThisIphoneName),
+          _header(_l.thisIphoneName),
           _card([_nameRow()]),
-          _header(kPairedPcs),
+          _header(_l.pairedPcs),
           _card(_pairedRows()),
-          _header(kProSection),
+          _header('RemoDeck Pro'),
           _card(_proRows()),
-          _header(kAbout),
+          _header(_l.about),
           _card([
             ListTile(
-              title: _label(kVersion),
-              trailing: const Text(
+              title: _label(_l.version),
+              trailing: Text(
                 kAppVersion,
-                style: TextStyle(color: _textMuted),
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(color: _c.textMuted),
               ),
             ),
             _divider,
             ListTile(
-              title: _label(kPrivacyPolicy),
+              title: _label(_l.privacyPolicy),
               onTap: () => widget.openUrl(kPrivacyUrl),
             ),
             _divider,
             ListTile(
-              title: _label(kSupport),
+              title: _label(_l.support),
               onTap: () => widget.openUrl(kSupportUrl),
             ),
           ]),
@@ -223,15 +226,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _label(String s, {Color color = _text}) => Text(
+  Widget _label(String s, {Color? color, Key? key}) => Text(
     s,
+    key: key,
     maxLines: 1,
     softWrap: false,
     overflow: TextOverflow.ellipsis,
-    style: TextStyle(color: color),
+    style: TextStyle(color: color ?? _c.text),
   );
 
-  Widget get _divider => const Divider(color: _border, height: 1);
+  Widget get _divider => Divider(color: _c.border, height: 1);
 
   Widget _header(String title) => Padding(
     padding: const EdgeInsets.only(top: 24, bottom: 8),
@@ -239,8 +243,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       title,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(
-        color: _textMuted,
+      style: TextStyle(
+        color: _c.textMuted,
         fontSize: 12,
         letterSpacing: 1,
         fontWeight: FontWeight.w600,
@@ -250,9 +254,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _card(List<Widget> children) => Container(
     decoration: BoxDecoration(
-      color: _surface,
+      color: _c.surface,
       borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: _border),
+      border: Border.all(color: _c.border),
     ),
     child: Column(children: children),
   );
@@ -266,18 +270,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
           width: double.infinity,
           child: SegmentedButton<ThemeMode>(
             showSelectedIcon: false,
-            segments: const [
+            segments: [
               ButtonSegment(
                 value: ThemeMode.system,
-                label: Text(kThemeSystem, maxLines: 1, softWrap: false),
+                label: Text(_l.themeSystem, maxLines: 1, softWrap: false),
               ),
               ButtonSegment(
                 value: ThemeMode.light,
-                label: Text(kThemeLight, maxLines: 1, softWrap: false),
+                label: Text(_l.themeLight, maxLines: 1, softWrap: false),
               ),
               ButtonSegment(
                 value: ThemeMode.dark,
-                label: Text(kThemeDark, maxLines: 1, softWrap: false),
+                label: Text(_l.themeDark, maxLines: 1, softWrap: false),
               ),
             ],
             selected: {mode},
@@ -295,14 +299,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           children: [
-            SizedBox(width: 48, child: _label(kSensitivity)),
+            _label(_l.sensitivity),
+            const SizedBox(width: 8),
             Expanded(
               child: Slider(
                 key: const Key('sensitivity_slider'),
                 value: v,
                 min: SettingsStore.minSensitivity,
                 max: SettingsStore.maxSensitivity,
-                activeColor: _primary,
+                activeColor: _c.primary,
                 onChanged: widget.settingsStore.previewSensitivity,
                 onChangeEnd: widget.settingsStore.setSensitivity,
               ),
@@ -312,7 +317,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Text(
                 v.toStringAsFixed(1),
                 textAlign: TextAlign.right,
-                style: const TextStyle(color: _textMuted, fontSize: 12),
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(color: _c.textMuted, fontSize: 12),
               ),
             ),
           ],
@@ -325,11 +332,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ValueListenableBuilder<bool>(
       valueListenable: widget.settingsStore.haptics,
       builder: (_, on, _) => ListTile(
-        title: _label(kHaptics),
+        title: _label(_l.haptics),
         trailing: Switch(
           key: const Key('haptics_switch'),
           value: on,
-          activeColor: _primary,
+          activeColor: _c.primary,
           onChanged: widget.settingsStore.setHaptics,
         ),
       ),
@@ -347,7 +354,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               key: const Key('device_name_field'),
               controller: _nameCtl,
               maxLines: 1,
-              style: const TextStyle(color: _text),
+              style: TextStyle(color: _c.text),
               onChanged: (_) {
                 if (_nameError != null || _nameSaved) {
                   setState(() {
@@ -359,7 +366,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               decoration: InputDecoration(
                 isDense: true,
                 errorText: _nameError,
-                helperText: _nameSaved ? kSaved : null,
+                helperText: _nameSaved ? _l.saved : null,
+                helperMaxLines: 1,
                 errorMaxLines: 1,
               ),
             ),
@@ -368,7 +376,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           TextButton(
             key: const Key('device_name_save'),
             onPressed: _saveName,
-            child: const Text(kSave, maxLines: 1, softWrap: false),
+            child: Text(_l.save, maxLines: 1, softWrap: false),
           ),
         ],
       ),
@@ -377,22 +385,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   List<Widget> _pairedRows() {
     if (_macs.isEmpty) {
-      return [ListTile(title: _label(kNoPairedPcs, color: _textMuted))];
+      return [ListTile(title: _label(_l.noPairedPcs, color: _c.textMuted))];
     }
     final rows = <Widget>[];
     for (final m in _macs) {
       if (rows.isNotEmpty) rows.add(_divider);
       rows.add(
         ListTile(
-          title: _label(m.name),
+          title: _label(m.name, key: const Key('paired_mac_name')),
           trailing: TextButton(
             key: Key('forget_${m.id}'),
             onPressed: () => _forget(m),
-            child: const Text(
-              kDelete,
+            child: Text(
+              _l.delete,
               maxLines: 1,
               softWrap: false,
-              style: TextStyle(color: Color(0xFFEF4444)),
+              style: TextStyle(color: _c.error),
             ),
           ),
         ),
@@ -403,17 +411,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   List<Widget> _proRows() {
     if (_isPro) {
-      return [ListTile(title: _label(kProPurchased))];
+      return [ListTile(title: _label(_l.proPurchased))];
     }
     final price = widget.purchaseService?.price ?? kFallbackPrice;
     return [
       ListTile(
-        title: _label('$kRemoveAdsPrefix$price'),
+        title: _label(_l.removeAds(price)),
         onTap: _buy,
       ),
       _divider,
       ListTile(
-        title: _label(kRestorePurchases),
+        title: _label(_l.restorePurchases),
         onTap: _restore,
       ),
     ];

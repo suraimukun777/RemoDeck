@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remodeck/screens/connect_screen.dart';
 import 'package:remodeck/screens/pairing_screen.dart';
-import 'package:remodeck/screens/strings_tmp.dart';
 import 'package:remodeck/services/discovery_service.dart';
 import 'package:remodeck/services/identity_store.dart';
 import 'package:remodeck/services/paired_mac_store.dart';
 import 'package:remodeck/services/remote_session.dart';
 import 'package:remodeck/widgets/session_listener.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../support/harness.dart';
+import 'package:remodeck/l10n/messages.dart';
 
 class FakeBrowser implements BonjourBrowser {
   final _f = StreamController<MacEndpoint>.broadcast();
@@ -104,8 +105,7 @@ void main() {
 
   Future<void> pumpFlow(WidgetTester t) async {
     await t.pumpWidget(
-      MaterialApp(
-        home: SessionListener(
+      harness(SessionListener(
           session: session,
           child: ConnectFlow(
             session: session,
@@ -134,12 +134,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
     await pumpFlow(t);
-    expect(find.text(kExplainLocalNetwork), findsOneWidget);
-    expect(find.text(kNearbyPcs), findsNothing);
-    await t.tap(find.text(kContinue));
+    expect(find.text(ja.explainLocalNetwork), findsOneWidget);
+    expect(find.text(ja.nearbyPcs), findsNothing);
+    await t.tap(find.text(ja.continueButton));
     await t.pump();
     await t.pump();
-    expect(find.text(kNearbyPcs), findsOneWidget);
+    expect(find.text(ja.nearbyPcs), findsOneWidget);
     expect(prefs.getBool('local_network_explained'), isTrue);
   });
 
@@ -155,14 +155,14 @@ void main() {
       ),
     );
     await pumpFlow(t);
-    expect(find.text(kNearbyPcs), findsOneWidget);
+    expect(find.text(ja.nearbyPcs), findsOneWidget);
     await found(t, ep('Studio'));
     await found(t, ep('Air', id: '0123456789abcdef'));
     await found(t, ep('Old', id: 'fedcba9876543210', v: '2'));
     expect(find.text('Studio'), findsOneWidget);
-    expect(find.text(kPaired), findsOneWidget);
-    expect(find.text(kTapToConnect), findsOneWidget);
-    expect(find.text(kVersionMismatchRow), findsOneWidget);
+    expect(find.text(ja.paired), findsOneWidget);
+    expect(find.text(ja.tapToConnect), findsOneWidget);
+    expect(find.text(ja.versionMismatchRow), findsOneWidget);
     await t.tap(find.text('Old'));
     await t.pump();
     expect(session.calls, isEmpty);
@@ -205,9 +205,9 @@ void main() {
     );
     await t.pump();
     expect(find.byType(PairingScreen), findsOneWidget);
-    expect(find.text(kAllowOnMac), findsOneWidget);
+    expect(find.text(ja.allowOnMac), findsOneWidget);
     expect(find.text('482 913'), findsOneWidget);
-    await t.tap(find.text(kCancel));
+    await t.tap(find.text(ja.cancel));
     await t.pump();
     expect(session.calls.last, 'disconnect');
     expect(find.byType(PairingScreen), findsNothing);
@@ -231,8 +231,8 @@ void main() {
       await t.pump();
       await t.pump();
       expect(find.byType(PairingScreen), findsNothing);
-      expect(find.text(kNearbyPcs), findsOneWidget);
-      expect(find.text(failureMessage(f)), findsOneWidget);
+      expect(find.text(ja.nearbyPcs), findsOneWidget);
+      expect(find.text(failureMessage(ja, f)), findsOneWidget);
     });
   }
 
@@ -241,22 +241,22 @@ void main() {
     browser.emitError();
     await t.pump(const Duration(seconds: 1));
     await t.pump(const Duration(seconds: 1));
-    expect(find.text(kLocalNetworkNeeded), findsOneWidget);
-    await t.tap(find.text(kOpenSettings));
+    expect(find.text(ja.localNetworkNeeded), findsOneWidget);
+    await t.tap(find.text(ja.openSettings));
     expect(opened, 'app-settings:');
   });
 
   testWidgets('manual entry rejects junk and connects valid input', (t) async {
     await pumpFlow(t);
-    await t.tap(find.text(kManualConnect));
+    await t.tap(find.text(ja.manualConnect));
     await settle(t);
     await t.enterText(find.byType(TextField), 'banana');
-    await t.tap(find.text(kConnect));
+    await t.tap(find.text(ja.connect));
     await t.pump();
-    expect(find.text(kManualInvalid), findsOneWidget);
+    expect(find.text(ja.manualInvalid), findsOneWidget);
     expect(session.calls, isEmpty);
     await t.enterText(find.byType(TextField), '192.168.1.5:8765');
-    await t.tap(find.text(kConnect));
+    await t.tap(find.text(ja.connect));
     await settle(t);
     expect(session.calls, ['pair']);
     expect(session.pairedAt!.host, '192.168.1.5');
@@ -275,11 +275,11 @@ void main() {
     );
     await t.pump();
     await t.pump();
-    expect(find.text(busyMessage('Pixel')), findsOneWidget);
-    await t.tap(find.text(kSwitch));
+    expect(find.text(ja.busyMessage('Pixel')), findsOneWidget);
+    await t.tap(find.text(ja.switchDevice));
     await settle(t);
     expect(session.calls, ['takeover']);
-    expect(find.text(busyMessage('Pixel')), findsNothing);
+    expect(find.text(ja.busyMessage('Pixel')), findsNothing);
   });
 
   testWidgets('busy dialog: やめる disconnects; closes itself when busy ends', (
@@ -291,7 +291,7 @@ void main() {
     );
     await t.pump();
     await t.pump();
-    await t.tap(find.text(kStopSwitch));
+    await t.tap(find.text(ja.stopSwitch));
     await settle(t);
     expect(session.calls, ['disconnect']);
 
@@ -301,10 +301,10 @@ void main() {
     );
     await t.pump();
     await t.pump();
-    expect(find.text(busyMessage('Pixel')), findsOneWidget);
+    expect(find.text(ja.busyMessage('Pixel')), findsOneWidget);
     session.emit(const SessionStatus(state: SessionState.connected));
     await settle(t);
-    expect(find.text(busyMessage('Pixel')), findsNothing);
+    expect(find.text(ja.busyMessage('Pixel')), findsNothing);
     expect(session.calls, isEmpty);
   });
 
@@ -319,7 +319,7 @@ void main() {
     await t.pump();
     await t.pump();
     expect(
-      find.text(failureMessage(SessionFailure.storageFailed)),
+      find.text(failureMessage(ja, SessionFailure.storageFailed)),
       findsOneWidget,
     );
   });
@@ -342,14 +342,14 @@ void main() {
         failure: SessionFailure.macIdentityChanged));
     await t.pump();
     await t.pump();
-    expect(find.text(failureMessage(SessionFailure.macIdentityChanged)),
+    expect(find.text(failureMessage(ja, SessionFailure.macIdentityChanged)),
         findsOneWidget);
     expect(find.byType(MaterialBanner), findsOneWidget);
   });
 
   test('every SessionFailure has a message', () {
     for (final f in SessionFailure.values) {
-      expect(failureMessage(f), isNotEmpty, reason: f.name);
+      expect(failureMessage(ja, f), isNotEmpty, reason: f.name);
     }
   });
 }

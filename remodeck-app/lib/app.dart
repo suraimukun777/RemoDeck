@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:remodeck/l10n/messages.dart';
+import 'package:remodeck/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:remodeck/services/discovery_service.dart';
 import 'package:remodeck/services/identity_store.dart';
@@ -54,11 +56,6 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
   bool _usageGateShowing = false;
   bool _awaitingGatePurchase = false;
 
-  // Design tokens
-  static const _background = Color(0xFF0F1117);
-  static const _surface = Color(0xFF1A1D27);
-  static const _primary = Color(0xFF3B82F6);
-
   @override
   void initState() {
     super.initState();
@@ -83,23 +80,28 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
         _purchaseService!.initialize();
         _purchaseService!.statusStream.listen((status) {
           final ctx = navigatorKey.currentContext;
-          if (ctx != null) {
-            ScaffoldMessenger.of(
-              ctx,
-            ).showSnackBar(SnackBar(content: Text(status)));
-            if (_proService.isPro) {
-              _awaitingGatePurchase = false;
-              _adService?.dispose();
-              _adService = null;
-              _timerSub?.cancel();
-              _timerSub = null;
-              setState(() {});
-            } else if (_awaitingGatePurchase && status != 'Processing...') {
-              // Purchase from the usage gate was canceled or failed —
-              // show the gate again so the limit can't be bypassed.
-              _awaitingGatePurchase = false;
-              _usageGate.maybeShowUsageGate();
-            }
+          if (ctx != null && ctx.mounted) {
+            ScaffoldMessenger.of(ctx).showSnackBar(
+              SnackBar(
+                content: Text(
+                  purchaseEventMessage(AppLocalizations.of(ctx), status),
+                ),
+              ),
+            );
+          }
+          if (_proService.isPro) {
+            _awaitingGatePurchase = false;
+            _adService?.dispose();
+            _adService = null;
+            _timerSub?.cancel();
+            _timerSub = null;
+            if (mounted) setState(() {});
+          } else if (_awaitingGatePurchase &&
+              status != PurchaseEvent.pending) {
+            // Purchase from the usage gate was canceled or failed —
+            // show the gate again so the limit can't be bypassed.
+            _awaitingGatePurchase = false;
+            _usageGate.maybeShowUsageGate();
           }
         });
       } catch (e) {
@@ -257,22 +259,19 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
     );
   }
 
-  ThemeData get _theme => ThemeData(
-    brightness: Brightness.dark,
-    scaffoldBackgroundColor: _background,
-    colorScheme: const ColorScheme.dark(surface: _surface, primary: _primary),
-    appBarTheme: const AppBarTheme(backgroundColor: _surface, elevation: 0),
-  );
+  static final _lightTheme = buildTheme(Brightness.light);
+  static final _darkTheme = buildTheme(Brightness.dark);
 
   Widget _buildApp(ThemeMode themeMode) {
     return MaterialApp(
       title: 'RemoDeck',
       debugShowCheckedModeBanner: false,
       navigatorKey: navigatorKey,
-      // TODO(Task 9): real light colors; both themes are dark until then.
       themeMode: themeMode,
-      theme: _theme,
-      darkTheme: _theme,
+      theme: _lightTheme,
+      darkTheme: _darkTheme,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: SessionListener(
         session: _session,
         child:

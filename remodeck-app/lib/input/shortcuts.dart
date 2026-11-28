@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// A one-tap shortcut. [labelKey] is an id resolved via `kShortcutLabels`.
+/// A one-tap shortcut. [labelKey] is an id resolved via `shortcutLabel`.
 /// [keys] are protocol key names (PROTOCOL §6.2–6.3): one key is sent as
 /// `key_press`, several as `key_combo`.
 class Shortcut {

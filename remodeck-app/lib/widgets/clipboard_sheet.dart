@@ -2,7 +2,8 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:remodeck/models/message.dart';
-import 'package:remodeck/screens/strings_tmp.dart';
+import 'package:remodeck/l10n/messages.dart';
+import 'package:remodeck/theme.dart';
 
 /// Clipboard sheet — bidirectional clipboard sync between phone and PC.
 class ClipboardSheet extends StatefulWidget {
@@ -22,12 +23,8 @@ class ClipboardSheet extends StatefulWidget {
 class _ClipboardSheetState extends State<ClipboardSheet> {
   String _localClipboard = '';
 
-  // Design tokens
-  static const _surface = Color(0xFF1A1D27);
-  static const _primary = Color(0xFF3B82F6);
-  static const _text = Color(0xFFE2E8F0);
-  static const _textMuted = Color(0xFF64748B);
-  static const _border = Color(0xFF2A2E3B);
+  RemoDeckColors get _c => RemoDeckColors.of(context);
+  AppLocalizations get _l => AppLocalizations.of(context);
 
   @override
   void initState() {
@@ -55,9 +52,9 @@ class _ClipboardSheetState extends State<ClipboardSheet> {
     await Clipboard.setData(ClipboardData(text: text));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(kCopied),
-          duration: Duration(seconds: 1),
+        SnackBar(
+          content: Text(_l.copied, maxLines: 1),
+          duration: const Duration(seconds: 1),
         ),
       );
     }
@@ -72,26 +69,26 @@ class _ClipboardSheetState extends State<ClipboardSheet> {
         builder: (context, received, _) => Column(
         children: [
           _buildCard(
-            title: kPhoneToMac,
+            title: _l.phoneToMac,
             icon: Icons.phone_android,
             content: _localClipboard.isEmpty
-                ? kClipboardEmpty
+                ? _l.clipboardEmpty
                 : _localClipboard,
             isPlaceholder: _localClipboard.isEmpty,
-            buttonLabel: kSendToMac,
+            buttonLabel: _l.sendToMac,
             buttonIcon: Icons.upload,
             onButton: _sendToPC,
             onRefresh: _readLocalClipboard,
           ),
           const SizedBox(height: 16),
           _buildCard(
-            title: kMacToPhone,
+            title: _l.macToPhone,
             icon: Icons.computer,
             content: received?.isNotEmpty == true
                 ? received!
-                : kNothingReceived,
+                : _l.nothingReceived,
             isPlaceholder: received == null,
-            buttonLabel: kCopyToPhone,
+            buttonLabel: _l.copyToPhone,
             buttonIcon: Icons.download,
             onButton: _copyToPhone,
           ),
@@ -115,29 +112,33 @@ class _ClipboardSheetState extends State<ClipboardSheet> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _surface,
+        color: _c.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _border),
+        border: Border.all(color: _c.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, color: _primary, size: 20),
+              Icon(icon, color: _c.primary, size: 20),
               const SizedBox(width: 8),
-              Text(
+              Expanded(
+                child: Text(
                 title,
-                style: const TextStyle(
-                  color: _text,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: _c.text,
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const Spacer(),
+              ),
               if (onRefresh != null)
                 IconButton(
-                  icon: Icon(Icons.refresh, color: _textMuted, size: 20),
+                  icon: Icon(Icons.refresh, color: _c.textMuted, size: 20),
                   onPressed: onRefresh,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
@@ -149,13 +150,14 @@ class _ClipboardSheetState extends State<ClipboardSheet> {
             width: double.infinity,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFF0F1117),
+              color: _c.background,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
               content,
+              key: const Key('clipboard_body'),
               style: TextStyle(
-                color: isPlaceholder ? _textMuted : _text,
+                color: isPlaceholder ? _c.textMuted : _c.text,
                 fontSize: 14,
               ),
               maxLines: 5,
@@ -168,10 +170,10 @@ class _ClipboardSheetState extends State<ClipboardSheet> {
             child: ElevatedButton.icon(
               onPressed: onButton,
               icon: Icon(buttonIcon, size: 18),
-              label: Text(buttonLabel),
+              label: Text(buttonLabel, maxLines: 1, softWrap: false),
               style: ElevatedButton.styleFrom(
-                backgroundColor: _primary,
-                foregroundColor: Colors.white,
+                backgroundColor: _c.primary,
+                foregroundColor: _c.onPrimary,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),

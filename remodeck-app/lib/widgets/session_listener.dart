@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../screens/strings_tmp.dart';
+import '../l10n/messages.dart';
+import '../theme.dart';
 import '../services/remote_session.dart';
 
 /// Shows session-level feedback regardless of the current screen: failure
@@ -48,6 +49,7 @@ class _SessionListenerState extends State<SessionListener> {
     _prev = s;
     if (!mounted) return;
 
+    final l = AppLocalizations.of(context);
     final f = s.failure;
     if (f != null &&
         f != prev.failure &&
@@ -56,8 +58,8 @@ class _SessionListenerState extends State<SessionListener> {
       m?.hideCurrentSnackBar();
       m?.showSnackBar(
         SnackBar(
-          content: Text(failureMessage(f)),
-          backgroundColor: const Color(0xFFB91C1C),
+          content: Text(failureMessage(l, f)),
+          backgroundColor: RemoDeckColors.of(context).errorFill,
         ),
       );
     }
@@ -71,11 +73,13 @@ class _SessionListenerState extends State<SessionListener> {
       _bannerShown = true;
       m?.showMaterialBanner(
         MaterialBanner(
-          content: Text(failureMessage(SessionFailure.macIdentityChanged)),
+          content: Text(
+            failureMessage(l, SessionFailure.macIdentityChanged),
+          ),
           actions: [
             TextButton(
               onPressed: () => m.hideCurrentMaterialBanner(),
-              child: const Text(kClose, maxLines: 1, softWrap: false),
+              child: Text(l.close, maxLines: 1, softWrap: false),
             ),
           ],
         ),
@@ -112,16 +116,17 @@ class _SessionListenerState extends State<SessionListener> {
             if (dc.mounted) Navigator.of(dc).pop(null);
           });
         }
+        final l = AppLocalizations.of(dc);
         return AlertDialog(
-          content: Text(busyMessage(holder)),
+          content: Text(l.busyMessage(holder), key: const Key('busy_body')),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dc).pop(false),
-              child: const Text(kStopSwitch, maxLines: 1, softWrap: false),
+              child: Text(l.stopSwitch, maxLines: 1, softWrap: false),
             ),
             TextButton(
               onPressed: () => Navigator.of(dc).pop(true),
-              child: const Text(kSwitch, maxLines: 1, softWrap: false),
+              child: Text(l.switchDevice, maxLines: 1, softWrap: false),
             ),
           ],
         );

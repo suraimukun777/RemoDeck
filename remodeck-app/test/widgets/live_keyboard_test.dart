@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:remodeck/input/live_input_differ.dart';
 import 'package:remodeck/models/message.dart';
 import 'package:remodeck/widgets/live_keyboard.dart';
+import '../support/harness.dart';
 
 const s = LiveInputDiffer.sentinel;
 const field = Key('live_input');
@@ -17,8 +18,7 @@ void main() {
     t.view.physicalSize = const Size(375 * 3, 800 * 3);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
-    await t.pumpWidget(MaterialApp(
-      home: Scaffold(
+    await t.pumpWidget(harness(Scaffold(
         body: Column(children: [
           const Spacer(),
           LiveKeyboard(

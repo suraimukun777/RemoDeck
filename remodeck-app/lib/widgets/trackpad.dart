@@ -3,7 +3,8 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:remodeck/services/haptics.dart';
 import 'package:remodeck/models/message.dart';
-import 'package:remodeck/screens/strings_tmp.dart';
+import 'package:remodeck/l10n/messages.dart';
+import 'package:remodeck/theme.dart';
 
 class Trackpad extends StatefulWidget {
   final void Function(RemoDeckMessage message) onMessage;
@@ -73,12 +74,7 @@ class _TrackpadState extends State<Trackpad> {
     super.dispose();
   }
 
-  // Design tokens
-  static const _surface = Color(0xFF1A1D27);
-  static const _primary = Color(0xFF3B82F6);
-  static const _border = Color(0xFF2A2E3B);
-  static const _text = Color(0xFFE2E8F0);
-  static const _textMuted = Color(0xFF64748B);
+  RemoDeckColors get _c => RemoDeckColors.of(context);
 
   // ── Helpers ──
 
@@ -274,18 +270,26 @@ class _TrackpadState extends State<Trackpad> {
         child: Container(
           width: double.infinity,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF1E2230), _surface],
+              colors: [_c.trackpadTop, _c.trackpadBottom],
             ),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _primary.withValues(alpha: 0.08)),
+            border: Border.all(
+              color: _c.primary.withValues(
+                alpha: Theme.of(context).brightness == Brightness.dark
+                    ? 0.08
+                    : 0.18,
+              ),
+            ),
           ),
           child: Center(
             child: Text(
-              kTrackpad,
-              style: TextStyle(color: _textMuted, fontSize: 13),
+              AppLocalizations.of(context).trackpad,
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(color: _c.textMuted, fontSize: 13),
             ),
           ),
         ),
@@ -331,15 +335,15 @@ class _TrackpadState extends State<Trackpad> {
             _sendClick(button);
           },
           style: ElevatedButton.styleFrom(
-            backgroundColor: _surface,
-            foregroundColor: _text,
+            backgroundColor: _c.surface,
+            foregroundColor: _c.text,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
-              side: BorderSide(color: _border),
+              side: BorderSide(color: _c.border),
             ),
             elevation: 0,
           ),
-          child: Text(label),
+          child: Text(label, maxLines: 1, softWrap: false),
         ),
       ),
     );
@@ -356,16 +360,16 @@ class _TrackpadState extends State<Trackpad> {
           _sendClick(button);
         },
         style: ElevatedButton.styleFrom(
-          backgroundColor: _surface,
-          foregroundColor: _text,
+          backgroundColor: _c.surface,
+          foregroundColor: _c.text,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
-            side: BorderSide(color: _border),
+            side: BorderSide(color: _c.border),
           ),
           padding: EdgeInsets.zero,
           elevation: 0,
         ),
-        child: Text(label),
+        child: Text(label, maxLines: 1, softWrap: false),
       ),
     );
   }
