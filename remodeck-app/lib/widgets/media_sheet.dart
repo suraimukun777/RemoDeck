@@ -2,17 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:remodeck/models/message.dart';
 
-/// Media panel — playback controls + volume row.
-class MediaPanel extends StatefulWidget {
-  final void Function(String jsonMessage) onMessage;
+/// Media sheet — playback controls + volume row.
+class MediaSheet extends StatefulWidget {
+  final void Function(RemoDeckMessage message) onMessage;
 
-  const MediaPanel({super.key, required this.onMessage});
+  const MediaSheet({super.key, required this.onMessage});
 
   @override
-  State<MediaPanel> createState() => _MediaPanelState();
+  State<MediaSheet> createState() => _MediaSheetState();
 }
 
-class _MediaPanelState extends State<MediaPanel> {
+class _MediaSheetState extends State<MediaSheet> {
   double _volume = 0.5;
 
   // Design tokens
@@ -23,7 +23,7 @@ class _MediaPanelState extends State<MediaPanel> {
   static const _border = Color(0xFF2A2E3B);
 
   void _sendMedia(String action) {
-    widget.onMessage(RemoDeckMessage.media(action).toJson());
+    widget.onMessage(RemoDeckMessage.media(action));
   }
 
   @override
@@ -31,7 +31,7 @@ class _MediaPanelState extends State<MediaPanel> {
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
           // Playback controls
           Row(
@@ -57,7 +57,7 @@ class _MediaPanelState extends State<MediaPanel> {
               ),
             ],
           ),
-          const SizedBox(height: 48),
+          const SizedBox(height: 32),
 
           // Volume row
           Row(

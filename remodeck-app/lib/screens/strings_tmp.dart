@@ -56,3 +56,37 @@ String failureMessage(SessionFailure f) => switch (f) {
   SessionFailure.storageFailed => 'この Mac の情報を保存できませんでした。もう一度ペアリングしてください',
   SessionFailure.localError => 'この iPhone 側の設定に問題があります。アプリを再起動してください',
 };
+
+// Control screen
+const kKeyboard = 'キーボード';
+const kShortcuts = 'ショートカット';
+const kMedia = 'メディア';
+const kClipboard = 'コピペ';
+const kAccessibilityBanner = 'Mac のアクセシビリティ許可が必要です';
+const kSettings = '設定';
+const kTrackpad = 'トラックパッド';
+const kSendToMac = 'Mac に送る';
+const kCopyToPhone = 'iPhone にコピー';
+const kPhoneToMac = 'iPhone → Mac';
+const kMacToPhone = 'Mac → iPhone';
+const kClipboardEmpty = 'クリップボードは空です';
+const kNothingReceived = 'まだ受信していません';
+const kCopied = 'コピーしました';
+
+/// Short single-line labels for shortcut ids (see `shortcuts.dart`).
+const kShortcutLabels = <String, String>{
+  'copy': 'コピー',
+  'paste': 'ペースト',
+  'cut': 'カット',
+  'undo': '取り消し',
+  'redo': 'やり直し',
+  'select_all': 'すべて選択',
+  'save': '保存',
+  'find': '検索',
+  'new_tab': '新規タブ',
+  'close_tab': 'タブを閉じる',
+  'app_switch': 'アプリ切替',
+  'desktop_left': '左のデスクトップ',
+  'desktop_right': '右のデスクトップ',
+  'mission_control': 'Mission Control',
+};

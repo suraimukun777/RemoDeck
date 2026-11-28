@@ -1,26 +1,39 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:remodeck/models/message.dart';
 import 'package:remodeck/widgets/trackpad.dart';
 
 void main() {
-  testWidgets('Trackpad renders with click buttons', (tester) async {
+  testWidgets('Trackpad renders only L and R click buttons', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: Trackpad(onMessage: (_) {})),
     ));
-    expect(find.byType(Trackpad), findsOneWidget);
     expect(find.byKey(const Key('btn_left_click')), findsOneWidget);
     expect(find.byKey(const Key('btn_right_click')), findsOneWidget);
+    expect(find.byKey(const Key('btn_middle_click')), findsNothing);
+    expect(find.textContaining('Space'), findsNothing);
   });
 
   testWidgets('Left click button sends message', (tester) async {
-    String? lastMessage;
+    RemoDeckMessage? last;
     await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: Trackpad(onMessage: (msg) => lastMessage = msg)),
+      home: Scaffold(body: Trackpad(onMessage: (m) => last = m)),
     ));
     await tester.tap(find.byKey(const Key('btn_left_click')));
     await tester.pump();
-    expect(lastMessage, isNotNull);
-    expect(lastMessage!, contains('mouse_click'));
-    expect(lastMessage!, contains('left'));
+    expect(last!.type, 'mouse_click');
+    expect(last!.toJson(), contains('left'));
+  });
+
+  testWidgets('touching notifier follows fingers', (tester) async {
+    final touching = ValueNotifier(false);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: Trackpad(onMessage: (_) {}, touching: touching)),
+    ));
+    final g = await tester.startGesture(const Offset(100, 100));
+    expect(touching.value, isTrue);
+    await g.up();
+    expect(touching.value, isFalse);
+    await tester.pump(const Duration(milliseconds: 500));
   });
 }

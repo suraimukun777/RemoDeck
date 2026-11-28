@@ -12,7 +12,7 @@ import 'package:remodeck/services/pro_service.dart';
 import 'package:remodeck/services/purchase_service.dart';
 import 'package:remodeck/services/ad_service.dart';
 import 'package:remodeck/screens/connect_screen.dart';
-import 'package:remodeck/screens/home_screen.dart';
+import 'package:remodeck/screens/control_screen.dart';
 import 'package:remodeck/widgets/session_listener.dart';
 import 'package:remodeck/screens/settings_screen.dart';
 import 'package:remodeck/widgets/usage_timer_dialog.dart';
@@ -42,6 +42,9 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
   PurchaseService? _purchaseService;
   AdService? _adService;
   StreamSubscription<void>? _timerSub;
+
+  /// True while a finger is on the trackpad (Task 8 uses it to defer ads).
+  final _trackpadTouching = ValueNotifier<bool>(false);
 
   bool _wasConnected =
       false; // connected at some point since the last idle/failed
@@ -167,10 +170,6 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
     setState(() {});
   }
 
-  void _onDisconnect() {
-    _session.disconnect();
-  }
-
   final navigatorKey = GlobalKey<NavigatorState>();
 
   /// Every 15 minutes (free tier): watch a short ad or upgrade to Pro.
@@ -217,6 +216,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
     _purchaseService?.dispose();
     _sessionSub?.cancel();
     _session.dispose();
+    _trackpadTouching.dispose();
     super.dispose();
   }
 
@@ -239,11 +239,10 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
         session: _session,
         child:
             _showHome
-                ? HomeScreen(
+                ? ControlScreen(
                   session: _session,
-                  settingsStore: _settingsStore,
-                  proService: _proService,
-                  onDisconnect: _onDisconnect,
+                  settings: _settingsStore,
+                  trackpadTouching: _trackpadTouching,
                   onOpenSettings: () {
                     navigatorKey.currentState?.push(
                       MaterialPageRoute(

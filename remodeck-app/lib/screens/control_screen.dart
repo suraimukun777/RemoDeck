@@ -1,0 +1,161 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:remodeck/models/message.dart';
+import 'package:remodeck/screens/strings_tmp.dart';
+import 'package:remodeck/services/remote_session.dart';
+import 'package:remodeck/services/settings_store.dart';
+import 'package:remodeck/widgets/action_bar.dart';
+import 'package:remodeck/widgets/clipboard_sheet.dart';
+import 'package:remodeck/widgets/connection_indicator.dart';
+import 'package:remodeck/widgets/media_sheet.dart';
+import 'package:remodeck/widgets/shortcuts_sheet.dart';
+import 'package:remodeck/widgets/trackpad.dart';
+
+/// Trackpad-first control screen: top bar, trackpad, action bar, sheets.
+class ControlScreen extends StatefulWidget {
+  const ControlScreen({
+    super.key,
+    required this.session,
+    required this.settings,
+    required this.onOpenSettings,
+    required this.trackpadTouching,
+    this.onOpenKeyboard,
+  });
+
+  final RemoteSession session;
+  final SettingsStore settings;
+  final VoidCallback onOpenSettings;
+  final ValueNotifier<bool> trackpadTouching;
+
+  /// Wired by Task 7 (live keyboard). Until then the button does nothing.
+  final VoidCallback? onOpenKeyboard;
+
+  @override
+  State<ControlScreen> createState() => _ControlScreenState();
+}
+
+class _ControlScreenState extends State<ControlScreen> {
+  late SessionStatus _status = widget.session.current;
+  final _lastFromMac = ValueNotifier<String?>(null);
+  StreamSubscription<SessionStatus>? _statusSub;
+  StreamSubscription<String>? _clipSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _statusSub = widget.session.status.listen((s) {
+      if (mounted) setState(() => _status = s);
+    });
+    _clipSub = widget.session.clipboardFromMac.listen((t) {
+      _lastFromMac.value = t;
+    });
+  }
+
+  @override
+  void dispose() {
+    _statusSub?.cancel();
+    _clipSub?.cancel();
+    _lastFromMac.dispose();
+    super.dispose();
+  }
+
+  void _send(RemoDeckMessage m) => widget.session.send(m);
+
+  void _sheet(WidgetBuilder builder) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF0F1117),
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(child: builder(ctx)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            _topBar(),
+            if (_status.macPermissionMissing) _banner(),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                child: Trackpad(
+                  onMessage: _send,
+                  sensitivity: widget.settings.sensitivityListenable,
+                  touching: widget.trackpadTouching,
+                ),
+              ),
+            ),
+            ActionBar(
+              onKeyboard: widget.onOpenKeyboard ?? () {},
+              onShortcuts: () => _sheet(
+                (_) => ShortcutsSheet(os: _status.macOs, onMessage: _send),
+              ),
+              onMedia: () => _sheet((_) => MediaSheet(onMessage: _send)),
+              onClipboard: () => _sheet(
+                (_) => ClipboardSheet(
+                  onMessage: _send,
+                  lastReceived: _lastFromMac,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _topBar() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Row(
+        children: [
+          ConnectionIndicator(status: _status.state),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _status.macName ?? '',
+              key: const Key('mac_name'),
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Color(0xFFE2E8F0),
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          IconButton(
+            key: const Key('btn_settings'),
+            tooltip: kSettings,
+            icon: const Icon(Icons.settings, color: Color(0xFF64748B)),
+            onPressed: widget.onOpenSettings,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _banner() {
+    return Container(
+      key: const Key('permission_banner'),
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: const Text(
+        kAccessibilityBanner,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: Color(0xFFF59E0B), fontSize: 13),
+      ),
+    );
+  }
+}

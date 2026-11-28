@@ -1,23 +1,25 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:remodeck/models/message.dart';
+import 'package:remodeck/screens/strings_tmp.dart';
 
-/// Clipboard panel — bidirectional clipboard sync between phone and PC.
-class ClipboardPanel extends StatefulWidget {
-  final void Function(String jsonMessage) onMessage;
-  final String? lastReceivedText;
+/// Clipboard sheet — bidirectional clipboard sync between phone and PC.
+class ClipboardSheet extends StatefulWidget {
+  final void Function(RemoDeckMessage message) onMessage;
+  final ValueListenable<String?> lastReceived;
 
-  const ClipboardPanel({
+  const ClipboardSheet({
     super.key,
     required this.onMessage,
-    this.lastReceivedText,
+    required this.lastReceived,
   });
 
   @override
-  State<ClipboardPanel> createState() => _ClipboardPanelState();
+  State<ClipboardSheet> createState() => _ClipboardSheetState();
 }
 
-class _ClipboardPanelState extends State<ClipboardPanel> {
+class _ClipboardSheetState extends State<ClipboardSheet> {
   String _localClipboard = '';
 
   // Design tokens
@@ -44,17 +46,17 @@ class _ClipboardPanelState extends State<ClipboardPanel> {
 
   void _sendToPC() {
     if (_localClipboard.isEmpty) return;
-    widget.onMessage(RemoDeckMessage.clipboardSync(_localClipboard).toJson());
+    widget.onMessage(RemoDeckMessage.clipboardSync(_localClipboard));
   }
 
   Future<void> _copyToPhone() async {
-    final text = widget.lastReceivedText;
+    final text = widget.lastReceived.value;
     if (text == null || text.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: text));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Copied to clipboard'),
+          content: Text(kCopied),
           duration: Duration(seconds: 1),
         ),
       );
@@ -65,33 +67,36 @@ class _ClipboardPanelState extends State<ClipboardPanel> {
   Widget build(BuildContext context) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
-      child: Column(
+      child: ValueListenableBuilder<String?>(
+        valueListenable: widget.lastReceived,
+        builder: (context, received, _) => Column(
         children: [
           _buildCard(
-            title: 'Phone → PC',
+            title: kPhoneToMac,
             icon: Icons.phone_android,
             content: _localClipboard.isEmpty
-                ? 'No clipboard content'
+                ? kClipboardEmpty
                 : _localClipboard,
             isPlaceholder: _localClipboard.isEmpty,
-            buttonLabel: 'Send to PC',
+            buttonLabel: kSendToMac,
             buttonIcon: Icons.upload,
             onButton: _sendToPC,
             onRefresh: _readLocalClipboard,
           ),
           const SizedBox(height: 16),
           _buildCard(
-            title: 'PC → Phone',
+            title: kMacToPhone,
             icon: Icons.computer,
-            content: widget.lastReceivedText?.isNotEmpty == true
-                ? widget.lastReceivedText!
-                : 'No clipboard received',
-            isPlaceholder: widget.lastReceivedText == null,
-            buttonLabel: 'Copy to Phone',
+            content: received?.isNotEmpty == true
+                ? received!
+                : kNothingReceived,
+            isPlaceholder: received == null,
+            buttonLabel: kCopyToPhone,
             buttonIcon: Icons.download,
             onButton: _copyToPhone,
           ),
         ],
+        ),
       ),
     );
   }

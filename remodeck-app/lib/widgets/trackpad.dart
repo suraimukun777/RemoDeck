@@ -1,16 +1,24 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:remodeck/models/message.dart';
+import 'package:remodeck/screens/strings_tmp.dart';
 
 class Trackpad extends StatefulWidget {
-  final void Function(String jsonMessage) onMessage;
-  final double sensitivity;
+  final void Function(RemoDeckMessage message) onMessage;
+
+  /// Read at send time, so a change applies to the very next move.
+  final ValueListenable<double>? sensitivity;
+
+  /// True while at least one finger is on the touch area.
+  final ValueNotifier<bool>? touching;
 
   const Trackpad({
     super.key,
     required this.onMessage,
-    this.sensitivity = 1.0,
+    this.sensitivity,
+    this.touching,
   });
 
   @override
@@ -46,6 +54,11 @@ class _TrackpadState extends State<Trackpad> {
   @override
   void dispose() {
     _holdTimer?.cancel();
+    final t = widget.touching;
+    if (t != null && t.value) {
+      // Defer: the notifier's listeners may rebuild during teardown.
+      scheduleMicrotask(() => t.value = false);
+    }
     super.dispose();
   }
 
@@ -63,18 +76,19 @@ class _TrackpadState extends State<Trackpad> {
     if (now.difference(_lastMoveTime) < _moveInterval) return;
     if (dx.abs() < _noiseThreshold && dy.abs() < _noiseThreshold) return;
     _lastMoveTime = now;
+    final k = widget.sensitivity?.value ?? 1.0;
     widget.onMessage(RemoDeckMessage.mouseMove(
-      dx * widget.sensitivity,
-      dy * widget.sensitivity,
-    ).toJson());
+      dx * k,
+      dy * k,
+    ));
   }
 
   void _sendClick(String button) {
-    widget.onMessage(RemoDeckMessage.mouseClick(button).toJson());
+    widget.onMessage(RemoDeckMessage.mouseClick(button));
   }
 
   void _sendDoubleClick() {
-    widget.onMessage(RemoDeckMessage.mouseDoubleClick('left').toJson());
+    widget.onMessage(RemoDeckMessage.mouseDoubleClick('left'));
   }
 
   void _sendScroll(double dx, double dy) {
@@ -85,7 +99,7 @@ class _TrackpadState extends State<Trackpad> {
     widget.onMessage(RemoDeckMessage.scroll(
       (-dx * 0.5).clamp(-20.0, 20.0),
       (-dy * 0.5).clamp(-20.0, 20.0),
-    ).toJson());
+    ));
   }
 
   void _handleThreeFingerSwipe(double dx, double dy) {
@@ -99,14 +113,14 @@ class _TrackpadState extends State<Trackpad> {
       HapticFeedback.mediumImpact();
       widget.onMessage(RemoDeckMessage.keyCombo(
         _threeFingerDx > 0 ? ['ctrl', 'right'] : ['ctrl', 'left'],
-      ).toJson());
+      ));
     } else if (_threeFingerDy.abs() > _threeFingerDx.abs() &&
         _threeFingerDy.abs() > _swipeThreshold) {
       _threeFingerFired = true;
       HapticFeedback.mediumImpact();
       widget.onMessage(RemoDeckMessage.keyCombo(
         _threeFingerDy < 0 ? ['ctrl', 'up'] : ['ctrl', 'down'],
-      ).toJson());
+      ));
     }
   }
 
@@ -133,6 +147,7 @@ class _TrackpadState extends State<Trackpad> {
 
   void _onPointerDown(PointerDownEvent e) {
     _pointerPositions[e.pointer] = e.localPosition;
+    widget.touching?.value = true;
     if (_pointerPositions.length > _maxPointersInGesture) {
       _maxPointersInGesture = _pointerPositions.length;
     }
@@ -145,7 +160,7 @@ class _TrackpadState extends State<Trackpad> {
             _pointerMovedDistance < _holdMoveThreshold) {
           _isDragging = true;
           HapticFeedback.mediumImpact();
-          widget.onMessage(RemoDeckMessage.mouseDown('left').toJson());
+          widget.onMessage(RemoDeckMessage.mouseDown('left'));
         }
       });
     } else {
@@ -184,20 +199,26 @@ class _TrackpadState extends State<Trackpad> {
     _holdTimer?.cancel();
     if (_isDragging) {
       _isDragging = false;
-      widget.onMessage(RemoDeckMessage.mouseUp('left').toJson());
+      widget.onMessage(RemoDeckMessage.mouseUp('left'));
     }
     _pointerPositions.remove(e.pointer);
-    if (_pointerPositions.isEmpty) _resetGesture();
+    if (_pointerPositions.isEmpty) {
+      _resetGesture();
+      widget.touching?.value = false;
+    }
   }
 
   void _onPointerCancel(PointerCancelEvent e) {
     _holdTimer?.cancel();
     if (_isDragging) {
       _isDragging = false;
-      widget.onMessage(RemoDeckMessage.mouseUp('left').toJson());
+      widget.onMessage(RemoDeckMessage.mouseUp('left'));
     }
     _pointerPositions.remove(e.pointer);
-    if (_pointerPositions.isEmpty) _resetGesture();
+    if (_pointerPositions.isEmpty) {
+      _resetGesture();
+      widget.touching?.value = false;
+    }
   }
 
   // ── Build ──
@@ -218,8 +239,6 @@ class _TrackpadState extends State<Trackpad> {
         return Column(
           children: [
             Expanded(child: _buildTouchArea()),
-            const SizedBox(height: 8),
-            _buildSpaceSwitchRow(),
             const SizedBox(height: 8),
             _buildClickButtons(),
           ],
@@ -254,56 +273,10 @@ class _TrackpadState extends State<Trackpad> {
           ),
           child: Center(
             child: Text(
-              'Trackpad',
+              kTrackpad,
               style: TextStyle(color: _textMuted, fontSize: 13),
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSpaceSwitchRow() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
-        children: [
-          _miniButton('◀ Space', () {
-            widget.onMessage(RemoDeckMessage.keyCombo(['ctrl', 'left']).toJson());
-          }),
-          const SizedBox(width: 6),
-          _miniButton('MC', () {
-            widget.onMessage(RemoDeckMessage.keyCombo(['ctrl', 'up']).toJson());
-          }),
-          const SizedBox(width: 6),
-          _miniButton('Space ▶', () {
-            widget.onMessage(RemoDeckMessage.keyCombo(['ctrl', 'right']).toJson());
-          }),
-        ],
-      ),
-    );
-  }
-
-  Widget _miniButton(String label, VoidCallback onPressed) {
-    return Expanded(
-      child: SizedBox(
-        height: 34,
-        child: ElevatedButton(
-          onPressed: () {
-            HapticFeedback.lightImpact();
-            onPressed();
-          },
-          style: ElevatedButton.styleFrom(
-            backgroundColor: _surface,
-            foregroundColor: _textMuted,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: BorderSide(color: _border),
-            ),
-            elevation: 0,
-            padding: EdgeInsets.zero,
-          ),
-          child: Text(label, style: const TextStyle(fontSize: 11)),
         ),
       ),
     );
@@ -315,8 +288,6 @@ class _TrackpadState extends State<Trackpad> {
       child: Row(
         children: [
           _clickButton('L', 'left', const Key('btn_left_click')),
-          const SizedBox(width: 8),
-          _clickButton('M', 'middle', const Key('btn_middle_click')),
           const SizedBox(width: 8),
           _clickButton('R', 'right', const Key('btn_right_click')),
         ],
@@ -331,8 +302,6 @@ class _TrackpadState extends State<Trackpad> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           _clickButtonVertical('L', 'left', const Key('btn_left_click')),
-          const SizedBox(height: 8),
-          _clickButtonVertical('M', 'middle', const Key('btn_middle_click')),
           const SizedBox(height: 8),
           _clickButtonVertical('R', 'right', const Key('btn_right_click')),
         ],
