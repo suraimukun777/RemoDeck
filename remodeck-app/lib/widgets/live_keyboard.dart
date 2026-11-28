@@ -8,6 +8,16 @@ import 'package:remodeck/widgets/key_accessory_bar.dart';
 /// right away (`text_input`), IME-safe, with a modifier / special-key bar.
 ///
 /// Typed text is never logged.
+///
+/// Known v1 limitations:
+/// - The field is reset to the sentinel after every commit. Under very fast
+///   hardware-keyboard typing an IME update based on the pre-reset text can
+///   cross the reset in flight (possible duplicate or lost key). Future fix:
+///   a `DeltaTextInputClient` that consumes deltas instead of whole values.
+/// - Dictation (marked-text streaming) behaviour is unverified on device.
+/// - Hardware-keyboard arrows and cmd shortcuts are handled locally by
+///   Flutter's text-editing shortcuts and are not forwarded to the Mac; use
+///   the accessory bar for those.
 class LiveKeyboard extends StatefulWidget {
   const LiveKeyboard({super.key, required this.onMessage});
 
@@ -124,15 +134,24 @@ class _LiveKeyboardState extends State<LiveKeyboard> {
           child: Stack(
             alignment: Alignment.centerLeft,
             children: [
-              const Padding(
-                padding: EdgeInsets.only(left: 6),
-                child: Text(
-                  kLiveKeyboardHint,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: Color(0xFF475569), fontSize: 13),
-                ),
+              // Hidden while the IME shows marked text so the two never overlap.
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _controller,
+                builder: (_, v, __) =>
+                    v.composing.isValid && !v.composing.isCollapsed
+                        ? const SizedBox.shrink()
+                        : const Padding(
+                            key: Key('live_hint'),
+                            padding: EdgeInsets.only(left: 6),
+                            child: Text(
+                              kLiveKeyboardHint,
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: Color(0xFF475569), fontSize: 13),
+                            ),
+                          ),
               ),
               TextField(
                 key: const Key('live_input'),
@@ -141,7 +160,7 @@ class _LiveKeyboardState extends State<LiveKeyboard> {
                 autofocus: true,
                 maxLines: 1,
                 keyboardType: TextInputType.text,
-                textInputAction: TextInputAction.newline,
+                textInputAction: TextInputAction.done,
                 autocorrect: false,
                 enableSuggestions: false,
                 smartDashesType: SmartDashesType.disabled,
@@ -150,7 +169,8 @@ class _LiveKeyboardState extends State<LiveKeyboard> {
                 enableInteractiveSelection: false,
                 // Keep the keyboard up while the trackpad is used.
                 onTapOutside: (_) {},
-                // Non-null so the field keeps focus after enter.
+                // `done` (not `newline`) so iOS never inserts a stray newline;
+                // the non-null onEditingComplete keeps focus after enter.
                 onEditingComplete: () {},
                 onSubmitted: _onSubmitted,
                 style: const TextStyle(color: Color(0xFFE2E8F0), fontSize: 15),
@@ -168,6 +188,11 @@ class _LiveKeyboardState extends State<LiveKeyboard> {
 /// A US-ANSI physical key (PROTOCOL §6.3) and whether shift is needed.
 typedef UsKey = ({String name, bool shift});
 
+final _alnum = RegExp(r'^[a-z0-9]$');
+
+/// Unshifted US-ANSI symbol keys (PROTOCOL §6.3), backslash included.
+const _unshifted = {'`', '-', '=', '[', ']', r'\', ';', "'", ',', '.', '/'};
+
 const _shifted = <String, String>{
   '~': '`', '!': '1', '@': '2', '#': '3', r'$': '4', '%': '5', '^': '6',
   '&': '7', '*': '8', '(': '9', ')': '0', '_': '-', '+': '=', '{': '[',
@@ -182,7 +207,7 @@ UsKey? usKey(String ch) {
   if (ch.length != 1) return null;
   if (ch == ' ') return (name: 'space', shift: false);
   final lower = ch.toLowerCase();
-  if (RegExp(r"^[a-z0-9`\-=\[\]\;',./]$").hasMatch(lower)) {
+  if (_unshifted.contains(lower) || _alnum.hasMatch(lower)) {
     return (name: lower, shift: false);
   }
   final base = _shifted[ch];

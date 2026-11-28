@@ -83,7 +83,7 @@ void main() {
 
   testWidgets('enter sends key_press enter', (t) async {
     await pump(t);
-    await t.testTextInput.receiveAction(TextInputAction.newline);
+    await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pump();
     expect(sent, [
       {'type': 'key_press', 'key': 'enter'}
@@ -153,7 +153,7 @@ void main() {
     await type(t, '');
     expect(sent.last, {'type': 'key_combo', 'keys': ['cmd', 'backspace']});
     await t.tap(find.byKey(const Key('acc_cmd')));
-    await t.testTextInput.receiveAction(TextInputAction.newline);
+    await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pump();
     expect(sent.last, {'type': 'key_combo', 'keys': ['cmd', 'enter']});
   });
@@ -163,6 +163,32 @@ void main() {
     await t.tap(find.byKey(const Key('acc_cmd')));
     await type(t, '$s?');
     expect(sent.last, {'type': 'key_combo', 'keys': ['cmd', 'shift', '/']});
+  });
+
+  testWidgets('cmd then backslash sends key_combo [cmd, \\]', (t) async {
+    await pump(t);
+    await t.tap(find.byKey(const Key('acc_cmd')));
+    await type(t, '$s\\');
+    expect(sent.last, {'type': 'key_combo', 'keys': ['cmd', '\\']});
+    await t.tap(find.byKey(const Key('acc_cmd')));
+    await type(t, '$s|');
+    expect(sent.last, {'type': 'key_combo', 'keys': ['cmd', 'shift', '\\']});
+  });
+
+  testWidgets('field uses done action (no newline insertion)', (t) async {
+    await pump(t);
+    final tf = t.widget<TextField>(find.byKey(field));
+    expect(tf.textInputAction, TextInputAction.done);
+    expect(tf.maxLines, 1);
+  });
+
+  testWidgets('hint is hidden while composing', (t) async {
+    await pump(t);
+    expect(find.byKey(const Key('live_hint')), findsOneWidget);
+    await type(t, '$sあ', composing: const TextRange(start: 1, end: 2));
+    expect(find.byKey(const Key('live_hint')), findsNothing);
+    await type(t, '$sあ');
+    expect(find.byKey(const Key('live_hint')), findsOneWidget);
   });
 
   testWidgets('non-ASCII with modifier is sent as text and clears modifier',
