@@ -59,9 +59,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func startPermissionMonitor() {
         let model = self.model
         model.accessibilityGranted = permission.isGranted
-        permission.onChange = { granted in
+        permission.onChange = { [weak self] granted in
             NSLog("RemoDeck: accessibility permission %@", granted ? "granted" : "missing")
-            MainActor.assumeIsolated { model.accessibilityGranted = granted }   // poll() runs on main
+            MainActor.assumeIsolated {   // poll() runs on main
+                model.accessibilityGranted = granted
+                if !granted { self?.server?.permissionLost() }
+            }
         }
         let monitor = permission
         permissionTimer = Timer.scheduledTimer(withTimeInterval: monitor.interval, repeats: true) { _ in

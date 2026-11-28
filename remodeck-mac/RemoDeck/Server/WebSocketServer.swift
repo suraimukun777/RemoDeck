@@ -70,11 +70,17 @@ final class WebSocketServer {
     func stop() {
         if let o = wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(o); wakeObserver = nil }
         queue.sync {
+            injector.releaseAll()
             running = false
             timer?.cancel(); timer = nil
             stopListener()
             for c in connections.values { c.cancel() }
         }
+    }
+
+    /// Accessibility was lost: drop any held-button state (the next session must not start mid-drag).
+    func permissionLost() {
+        queue.async { [self] in injector.releaseAll() }
     }
 
     /// Removes the device from the trusted list and closes every session belonging to it.
@@ -230,9 +236,13 @@ final class WebSocketServer {
                 NSLog("RemoDeck: device connected: %@", name)
                 onMain { $0.connectedDevice = name }
             case .deviceDisconnected:
+                // Every end of an ACTIVE session (close, revoke, protocol error) reports this.
+                injector.releaseAll()
                 NSLog("RemoDeck: device disconnected")
                 onMain { $0.connectedDevice = nil }
             case .kickSession(let id):
+                // Takeover ends the old ACTIVE session without .deviceDisconnected.
+                injector.releaseAll()
                 if let other = connections[id] { execute(other.session.takenOver(), for: other) }
             case .clipboardFromPhone:
                 NSLog("RemoDeck: clipboard from phone, not handled yet")   // never log the contents

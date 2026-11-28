@@ -39,6 +39,15 @@ final class CGEventInjector: InputInjector {
         }
     }
 
+    func releaseAll() {
+        guard !held.isEmpty else { return }
+        let p = cursor()
+        for b in [MouseButton.left, .right, .middle] where held.contains(b) {
+            postMouse(Self.upType(b), button: b, at: p, clickState: 1)
+        }
+        held.removeAll()
+    }
+
     // MARK: - Mouse
 
     private func cursor() -> CGPoint { CGEvent(source: nil)?.location ?? .zero }
@@ -62,6 +71,10 @@ final class CGEventInjector: InputInjector {
 
     private func click(_ button: MouseButton, count: Int) {
         let p = cursor()
+        // A click while the same button is held (lost mouse_up) would nest down events: release first.
+        if held.remove(button) != nil {
+            postMouse(Self.upType(button), button: button, at: p, clickState: 1)
+        }
         // Double-click: the second down/up pair carries clickState 2 so apps recognise it.
         for n in 1...max(1, min(count, 3)) {
             postMouse(Self.downType(button), button: button, at: p, clickState: Int64(n))
