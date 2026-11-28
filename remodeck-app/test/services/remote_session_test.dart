@@ -312,6 +312,18 @@ class PhoneSocket implements WireSocket {
 class TestKV extends MemorySecureKV {
   bool failMacWrites = false;
 
+  /// Number of upcoming reads that throw a transient error.
+  int failReads = 0;
+
+  @override
+  Future<String?> read(String k) async {
+    if (failReads > 0) {
+      failReads--;
+      throw Exception('protected data unavailable');
+    }
+    return super.read(k);
+  }
+
   @override
   Future<void> write(String k, String v) async {
     if (failMacWrites && k == PairedMacStore.macsKey) {
@@ -909,6 +921,73 @@ void main() {
       });
     },
   );
+
+  test('transient Keychain read error → unreachable, keeps retrying', () {
+    runH((h) {
+      final p = h.pairOffline();
+      final s = RemoteSession(
+        identity: IdentityStore(h.kv, modelName: () async => 'iPhone 15 Pro'),
+        paired: h.paired,
+        connect: h.mac.connect,
+      );
+      h.kv.failReads = 1;
+      s.resume(p, h.endpoint);
+      h.settle();
+      expect(s.current.state, SessionState.reconnecting);
+      expect(s.current.failure, SessionFailure.unreachable);
+      expect(h.mac.connects, 0);
+      h.settle(const Duration(milliseconds: 500));
+      expect(s.current.state, SessionState.connected);
+      s.dispose();
+    });
+  });
+
+  test('invalid display name → failed(localError), no retry', () {
+    runH((h) {
+      final p = h.pairOffline();
+      // Bypasses setDisplayName validation (65 UTF-16 units).
+      h.wait(h.kv.write(IdentityStore.nameKey, 'x' * 65));
+      h.session.resume(p, h.endpoint);
+      h.settle(const Duration(seconds: 60));
+      expect(h.now.state, SessionState.failed);
+      expect(h.now.failure, SessionFailure.localError);
+      expect(h.mac.connects, 0);
+    });
+  });
+
+  test('pending takeover expires after 60s without a busy answer', () {
+    runH((h) {
+      h.mac.busyHolder = 'iPhone A';
+      h.resumeKnown();
+      h.settle(const Duration(seconds: 60)); // Mac closes the busy link
+      h.mac.reachable = false;
+      h.session.takeover(); // Switch, but the Mac is unreachable for a while
+      h.settle(const Duration(seconds: 61));
+      h.mac.reachable = true;
+      h.settle(const Duration(seconds: 10));
+      expect(h.now.busyHolder, 'iPhone A');
+      expect(h.mac.last.receivedTypes, isEmpty);
+      expect(prompts(h.log), 2);
+    });
+  });
+
+  test('onAppPaused clears a pending takeover', () {
+    runH((h) {
+      h.mac.busyHolder = 'iPhone A';
+      h.resumeKnown();
+      h.settle(const Duration(seconds: 60));
+      h.mac.reachable = false;
+      h.session.takeover();
+      h.settle();
+      h.session.onAppPaused();
+      h.mac.reachable = true;
+      h.session.onAppResumed();
+      h.settle();
+      expect(h.now.busyHolder, 'iPhone A');
+      expect(h.mac.last.receivedTypes, isEmpty);
+      expect(prompts(h.log), 2);
+    });
+  });
 
   test('corrupt identity key → failed(localError), no connect, no retry', () {
     runH((h) {

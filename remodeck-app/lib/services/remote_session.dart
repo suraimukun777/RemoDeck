@@ -267,13 +267,32 @@ class RemoteSession {
   /// The user chose to switch; answer the next `busy` with `takeover`
   /// without asking again.
   bool _pendingTakeover = false;
+  Timer? _pendingTakeoverTimer;
+
+  /// How long a "Switch" answer waits for the next `busy`.
+  static const pendingTakeoverLifetime = Duration(seconds: 60);
+
+  void _armPendingTakeover() {
+    _pendingTakeover = true;
+    _pendingTakeoverTimer?.cancel();
+    _pendingTakeoverTimer = Timer(
+      pendingTakeoverLifetime,
+      _clearPendingTakeover,
+    );
+  }
+
+  void _clearPendingTakeover() {
+    _pendingTakeover = false;
+    _pendingTakeoverTimer?.cancel();
+    _pendingTakeoverTimer = null;
+  }
 
   /// Saving the paired Mac failed this session (sticky [SessionFailure.storageFailed]).
   bool _saveFailed = false;
 
   void _resetFlags() {
     _busyParked = false;
-    _pendingTakeover = false;
+    _clearPendingTakeover();
     _saveFailed = false;
   }
 
@@ -355,7 +374,7 @@ class RemoteSession {
       final t = _target;
       if (!_busyParked || t == null) return;
       _busyParked = false;
-      _pendingTakeover = true;
+      _armPendingTakeover();
       _cancelRetry();
       _retryIndex = 0;
       _update(state: SessionState.reconnecting);
@@ -366,7 +385,7 @@ class RemoteSession {
   }
 
   void _sendTakeover(_Conn c) {
-    _pendingTakeover = false;
+    _clearPendingTakeover();
     c.phase = _Phase.takeoverSent;
     _sendJson(c, RemoDeckMessage.takeover().toJson());
     c.timer = Timer(
@@ -410,6 +429,7 @@ class RemoteSession {
   void onAppPaused() {
     _paused = true;
     _cancelRetry();
+    _clearPendingTakeover();
     _conn?.probe?.cancel();
   }
 
@@ -485,9 +505,17 @@ class RemoteSession {
   Future<void> _open(_Conn c) async {
     try {
       await _prepare(c);
-    } catch (_) {
-      // Corrupt identity key / invalid display name: retrying cannot help.
+    } on StateError {
+      // Corrupt identity key: retrying cannot help.
       return _fail(c, SessionFailure.localError, isFinal: true);
+    } on ArgumentError {
+      // Invalid display name.
+      return _fail(c, SessionFailure.localError, isFinal: true);
+    } on FormatException {
+      return _fail(c, SessionFailure.localError, isFinal: true);
+    } catch (_) {
+      // Transient (e.g. Keychain not readable right after unlock): retry.
+      return _fail(c, SessionFailure.unreachable);
     }
     try {
       if (!_isCurrent(c)) return;
@@ -691,7 +719,7 @@ class RemoteSession {
         c.timer?.cancel();
         c.phase = _Phase.connected;
         _retryIndex = 0;
-        _pendingTakeover = false;
+        _clearPendingTakeover();
         _busyParked = false;
         _update(state: SessionState.connected, macName: name, macOs: os);
         _rememberEndpoint(c);
@@ -811,7 +839,7 @@ class RemoteSession {
     _closeConn();
     if (isFinal) {
       _target = null;
-      _pendingTakeover = false;
+      _clearPendingTakeover();
       _busyParked = false;
     }
     final t = _target;
@@ -820,7 +848,7 @@ class RemoteSession {
       _update(state: SessionState.failed, failure: failure);
       return;
     }
-    if (phase == _Phase.takeoverSent) _pendingTakeover = true;
+    if (phase == _Phase.takeoverSent) _armPendingTakeover();
     if (phase == _Phase.busy) {
       // Unanswered busy closed by the Mac: wait for the user's decision.
       _cancelRetry();
