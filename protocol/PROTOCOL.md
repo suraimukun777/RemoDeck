@@ -127,12 +127,13 @@ macId = hex( SHA-256( s_m.pub )[0..8] )      // 先頭8バイト → 小文字16
 | `type` | string | `"hello"` |
 | `v` | integer | プロトコルバージョン。本書は `1` |
 | `mode` | string | `"pair"`（初回ペアリング、Mac に許可ダイアログを出す）または `"resume"`（許可済みとして再接続） |
-| `name` | string | iPhone の表示名（1〜64文字、Mac の許可ダイアログ・メニューに出る） |
+| `name` | string | iPhone の表示名（**UTF-16 コード単位で 1〜64**。Dart の `String.length`、Swift の `name.utf16.count`。Mac の許可ダイアログ・メニューに出る） |
 | `commit` | string | `SHA-256(s_i.pub || e_i.pub)`（32+32=64バイトの入力、32バイトの出力）の base64 |
 
 - iPhone は WebSocket 接続後 MUST 最初にこれを送る。この時点で `e_i` は生成済み・固定であり、以後変えてはならない。
 - JSON のキーの順序・空白は自由。ただし `th`（§4.5）は**実際に送受信したテキストフレームのペイロードのバイト列そのもの**で計算するので、送信側は送ったバイト列を、受信側は受け取ったバイト列を（再シリアライズせずに）保持する。
 - 未知のフィールドは無視する。
+- **表示名の無害化**: Mac は `name` を表示・保存する前に、Unicode の一般カテゴリ Cc（制御文字）と Cf（書式文字。双方向制御 U+202A–202E・U+2066–2069、ゼロ幅文字など）を MUST 取り除き（例外: 絵文字の結合に使う U+200D ZERO WIDTH JOINER は残す）、空白類の連続（タブ・改行・全角空白など）を半角空白1つにまとめ、前後の空白を除く。長さの検査（1〜64）は受け取った `name` そのものに対して行い、無害化の結果が空なら `protocol_error`。許可ダイアログ・メニュー・`busy.holder`・保存する `TrustedDevice.name` はすべて無害化後の名前を使う。`th`（§4.5）には受け取ったバイト列をそのまま使う（無害化は表示用であり、署名対象を変えない）。iPhone は表示名に制御文字を入れないことが SHOULD。
 
 ### 4.2 ② `hello_ack`（Mac → iPhone、平文テキストフレーム）
 
@@ -154,7 +155,7 @@ Mac が `hello` を受けたときの検査（この順）:
 
 1. テキストフレームでない、JSON として不正、`type != "hello"`、必須フィールド欠落・型違い → 平文 `{"type":"error","code":"protocol_error"}` を送って切断。
 2. `v != 1` → 平文 `{"type":"error","code":"version_mismatch","min":1}` を送って切断（`min` はこの Mac が受け付ける最小のバージョン）。
-3. `mode` が `pair` / `resume` 以外、`commit` が §3.2 に反する（32バイトでない等）、`name` が 1〜64 文字でない → `protocol_error`。
+3. `mode` が `pair` / `resume` 以外、`commit` が §3.2 に反する（32バイトでない等）、`name` が UTF-16 で 1〜64 コード単位でない、または無害化（§4.1）すると空になる → `protocol_error`。
 4. `mode == "pair"` の場合のみ（**ペアリング予算**、§4.6）:
    - 別の `pair` ハンドシェイクが進行中 → 平文 `{"type":"error","code":"busy_pairing"}` を送って切断。
    - 直近60秒間に `hello_ack` を返した `pair` ハンドシェイクが既に10件ある → 平文 `{"type":"error","code":"pairing_limited"}` を送って切断。

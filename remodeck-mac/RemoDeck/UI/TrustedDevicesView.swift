@@ -14,7 +14,7 @@ struct TrustedDevicesView: View {
             ForEach(devices) { d in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(d.name).lineLimit(1).truncationMode(.tail)
+                        Text(DeviceName.sanitize(d.name)).lineLimit(1).truncationMode(.tail)
                         Text(lastSeenText(d)).font(.caption).foregroundColor(.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 12)

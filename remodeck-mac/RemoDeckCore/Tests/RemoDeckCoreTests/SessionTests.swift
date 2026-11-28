@@ -558,6 +558,40 @@ final class SessionTests: XCTestCase {
         }
     }
 
+    func test_helloNameLengthIsUTF16() {
+        // §4.1: 1..64 UTF-16 code units (Dart String.length), not graphemes.
+        let ok = makeSession().receive(FakePhone(name: String(repeating: "🍎", count: 32), mode: .resume).hello())
+        XCTAssertNotNil(try? HelloAck.decode(Data(texts(ok)[0].utf8)))
+        let long = makeSession().receive(FakePhone(name: String(repeating: "🍎", count: 33), mode: .resume).hello())
+        XCTAssertEqual(plaintextError(long)?["code"] as? String, "protocol_error")
+        XCTAssertEqual(long.last, .close)
+    }
+
+    func test_helloNameThatSanitizesToEmptyIsProtocolError() {
+        let out = makeSession().receive(FakePhone(name: "\u{202E}\u{200B}", mode: .pair).hello())
+        XCTAssertEqual(plaintextError(out)?["code"] as? String, "protocol_error")
+    }
+
+    func test_deviceNameIsSanitizedForDialogStorageAndBusy() throws {
+        let s = makeSession(); let p = FakePhone(name: "Evil\u{202E}  \nPhone", mode: .pair)
+        try handshake(s, p)
+        let out = s.receive(p.confirm())
+        XCTAssertEqual(out, [.confirmed, .requestApproval(deviceName: "Evil Phone", sas: p.sas!)])
+        _ = s.approvalDecided(true)
+        XCTAssertEqual(trust.device(publicKey: p.publicKey)?.name, "Evil Phone")
+        XCTAssertEqual(arbiter.activeDeviceName, "Evil Phone")
+    }
+
+    func test_storedUnsanitizedNameIsSanitizedOnResume() throws {
+        // Names stored before sanitizing existed are cleaned before display and before `busy.holder`.
+        let p = FakePhone(mode: .resume)
+        try trust.add(TrustedDevice(id: Handshake.macId(staticPublicKey: p.staticKey.publicKey),
+                                    name: "Old\u{2066}Name", publicKey: p.publicKey, pairedAt: t))
+        let s = makeSession(); try handshake(s, p)
+        XCTAssertTrue(s.receive(p.confirm()).contains(.deviceConnected(name: "OldName")))
+        XCTAssertEqual(arbiter.activeDeviceName, "OldName")
+    }
+
     func test_commitmentMismatchClosesSilently() throws {
         let s = makeSession(); let p = FakePhone(mode: .pair)
         let ack = texts(s.receive(p.hello()))[0]

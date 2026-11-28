@@ -168,9 +168,12 @@ public final class Session {
         guard vNum.intValue == Self.supportedVersion else {
             return plaintextError(ErrorCode.versionMismatch, min: Self.supportedVersion)
         }
-        // 3. mode, commit (§3.2), name length
-        guard let hello = try? Hello.decode(bytes), (1...64).contains(hello.name.count)
+        // 3. mode, commit (§3.2), name: 1...64 UTF-16 code units, not empty once sanitized (§4.1)
+        guard let received = try? Hello.decode(bytes), DeviceName.isValidLength(received.name),
+              case let name = DeviceName.sanitize(received.name), !name.isEmpty
         else { return plaintextError(ErrorCode.protocolError) }
+        // Only the sanitized name is ever shown or stored; `th` uses `bytes`, which stay untouched.
+        let hello = Hello(v: received.v, mode: received.mode, name: name, commit: received.commit)
         // 4. pairing budget, pair only. Consumed now, at hello_ack time.
         if hello.mode == .pair {
             switch arbiter.beginPairing() {
@@ -226,8 +229,9 @@ public final class Session {
             }
             try? trust.touch(id: device.id, at: now())   // non-fatal
             deviceId = device.id
-            // The name the user approved is shown, not whatever this hello claims.
-            return out + admit(deviceName: device.name, remoteStatic: remoteStatic)
+            // The name the user approved is shown, not whatever this hello claims. Names stored before
+            // sanitizing existed are cleaned here too.
+            return out + admit(deviceName: DeviceName.sanitize(device.name), remoteStatic: remoteStatic)
         case .pair:
             guard arbiter.canRequestPairing(publicKey: remoteStatic) else {
                 endPairing()
