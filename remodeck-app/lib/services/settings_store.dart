@@ -47,6 +47,11 @@ class SettingsStore {
     return _prefs.setString(_keyTheme, mode.name);
   }
 
+  /// Live update for the trackpad while dragging; not persisted.
+  void previewSensitivity(double value) {
+    _sensitivity.value = value.clamp(minSensitivity, maxSensitivity).toDouble();
+  }
+
   Future<void> setSensitivity(double value) {
     final v = value.clamp(minSensitivity, maxSensitivity).toDouble();
     _sensitivity.value = v;

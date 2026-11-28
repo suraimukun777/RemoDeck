@@ -121,6 +121,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) setState(() => _macs = macs);
   }
 
+  void _toast(String m) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(m, maxLines: 1)));
+  }
+
+  Future<void> _buy() async {
+    final svc = widget.purchaseService;
+    if (svc == null) return _toast(kPurchaseUnavailable);
+    try {
+      await svc.buyPro();
+    } catch (_) {
+      _toast(kPurchaseFailed);
+    }
+  }
+
+  Future<void> _restore() async {
+    final svc = widget.purchaseService;
+    if (svc == null) return _toast(kPurchaseUnavailable);
+    try {
+      final restored = await svc.restorePurchases();
+      if (!restored && !_isPro) _toast(kNothingToRestore);
+      if (mounted) setState(() {});
+    } catch (_) {
+      _toast(kPurchaseFailed);
+    }
+  }
+
   bool get _connected => _status.state == SessionState.connected;
 
   @override
@@ -274,7 +303,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 min: SettingsStore.minSensitivity,
                 max: SettingsStore.maxSensitivity,
                 activeColor: _primary,
-                onChanged: widget.settingsStore.setSensitivity,
+                onChanged: widget.settingsStore.previewSensitivity,
+                onChangeEnd: widget.settingsStore.setSensitivity,
               ),
             ),
             SizedBox(
@@ -329,6 +359,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               decoration: InputDecoration(
                 isDense: true,
                 errorText: _nameError,
+                helperText: _nameSaved ? kSaved : null,
                 errorMaxLines: 1,
               ),
             ),
@@ -378,12 +409,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return [
       ListTile(
         title: _label('$kRemoveAdsPrefix$price'),
-        onTap: () => widget.purchaseService?.buyPro(),
+        onTap: _buy,
       ),
       _divider,
       ListTile(
         title: _label(kRestorePurchases),
-        onTap: () => widget.purchaseService?.restorePurchases(),
+        onTap: _restore,
       ),
     ];
   }

@@ -7,7 +7,8 @@ abstract class PurchaseGateway {
   String get price;
   Stream<String> get statusStream;
   Future<void> buyPro();
-  Future<void> restorePurchases();
+  /// True if a previous purchase was restored.
+  Future<bool> restorePurchases();
 }
 
 /// Shown until the store returns the real localized price.
@@ -67,9 +68,20 @@ class PurchaseService implements PurchaseGateway {
   }
 
   @override
-  Future<void> restorePurchases() async {
-    await _iap.restorePurchases();
+  Future<bool> restorePurchases() async {
+    final waiter = _restoreWaiter = Completer<bool>();
+    try {
+      await _iap.restorePurchases();
+      return await waiter.future.timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => false,
+      );
+    } finally {
+      if (identical(_restoreWaiter, waiter)) _restoreWaiter = null;
+    }
   }
+
+  Completer<bool>? _restoreWaiter;
 
   void _onPurchaseUpdate(List<PurchaseDetails> purchases) {
     for (final purchase in purchases) {
@@ -79,6 +91,10 @@ class PurchaseService implements PurchaseGateway {
           case PurchaseStatus.restored:
             _proService.activatePro();
             _statusController.add('Pro activated!');
+            if (purchase.status == PurchaseStatus.restored &&
+                _restoreWaiter?.isCompleted == false) {
+              _restoreWaiter!.complete(true);
+            }
             if (purchase.pendingCompletePurchase) {
               _iap.completePurchase(purchase);
             }

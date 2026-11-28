@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:remodeck/services/usage_timer.dart';
 
 /// Free-tier ads: every [usageDuration] the user chooses between watching a
 /// short full-screen (interstitial) ad or upgrading to Pro.
@@ -25,7 +26,10 @@ class AdService {
         : 'ca-app-pub-2763721533442169/8906577400';
   }
 
-  Timer? _usageTimer;
+  late final UsageTimer _usageTimer = UsageTimer(
+    usageDuration,
+    () => _timerExpiredController.add(null),
+  );
   final _timerExpiredController = StreamController<void>.broadcast();
   Stream<void> get onTimerExpired => _timerExpiredController.stream;
 
@@ -90,16 +94,17 @@ class AdService {
     return completer.future;
   }
 
-  /// Start (or restart) the 15-minute usage timer.
-  void startUsageTimer() {
-    _usageTimer?.cancel();
-    _usageTimer = Timer(usageDuration, () {
-      _timerExpiredController.add(null);
-    });
-  }
+  /// Start (or restart) the 15-minute usage timer from the full duration.
+  /// [running] false arms it paused until [resumeUsageTimer].
+  void startUsageTimer({bool running = true}) =>
+      _usageTimer.restart(running: running);
+
+  /// The timer counts only while connected.
+  void pauseUsageTimer() => _usageTimer.pause();
+  void resumeUsageTimer() => _usageTimer.resume();
 
   void dispose() {
-    _usageTimer?.cancel();
+    _usageTimer.dispose();
     _interstitialAd?.dispose();
     _timerExpiredController.close();
   }

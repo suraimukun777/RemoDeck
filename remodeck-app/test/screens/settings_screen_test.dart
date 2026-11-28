@@ -41,13 +41,21 @@ class FakePurchase implements PurchaseGateway {
   @override
   final String price;
   int buys = 0, restores = 0;
+  bool throwOnBuy = false, restoreResult = true;
   final ctl = StreamController<String>.broadcast();
   @override
   Stream<String> get statusStream => ctl.stream;
   @override
-  Future<void> buyPro() async => buys++;
+  Future<void> buyPro() async {
+    buys++;
+    if (throwOnBuy) throw StateError('x');
+  }
+
   @override
-  Future<void> restorePurchases() async => restores++;
+  Future<bool> restorePurchases() async {
+    restores++;
+    return restoreResult;
+  }
 }
 
 PairedMac mac(int seed, String name) {
@@ -200,6 +208,54 @@ void main() {
     await t.tap(find.text(kRestorePurchases));
     expect(p.buys, 1);
     expect(p.restores, 1);
+  });
+
+  testWidgets('buy error shows a snackbar', (t) async {
+    final p = FakePurchase('\$2.99')..throwOnBuy = true;
+    await pump(t, purchase: p);
+    await t.tap(find.text('広告を消す — \$2.99'));
+    await t.pump();
+    expect(find.text(kPurchaseFailed), findsOneWidget);
+  });
+
+  testWidgets('no purchase service shows unavailable message', (t) async {
+    await pump(t);
+    await t.tap(find.text('広告を消す — \$2.99'));
+    await t.pump();
+    expect(find.text(kPurchaseUnavailable), findsOneWidget);
+    await t.pumpAndSettle(const Duration(seconds: 5));
+    await t.tap(find.text(kRestorePurchases));
+    await t.pump();
+    expect(find.text(kPurchaseUnavailable), findsOneWidget);
+  });
+
+  testWidgets('restore with nothing restored says so', (t) async {
+    final p = FakePurchase('\$2.99')..restoreResult = false;
+    await pump(t, purchase: p);
+    await t.tap(find.text(kRestorePurchases));
+    await t.pump();
+    await t.pump();
+    expect(find.text(kNothingToRestore), findsOneWidget);
+  });
+
+  testWidgets('saving device name shows confirmation', (t) async {
+    await pump(t);
+    await t.enterText(find.byKey(const Key('device_name_field')), 'Pad');
+    await t.tap(find.byKey(const Key('device_name_save')));
+    await t.pumpAndSettle();
+    expect(find.text(kSaved), findsOneWidget);
+  });
+
+  testWidgets('sensitivity persists on change end, not while dragging', (t) async {
+    await pump(t);
+    final g = await t.startGesture(t.getCenter(find.byKey(const Key('sensitivity_slider'))));
+    await g.moveBy(const Offset(200, 0));
+    await t.pump();
+    expect(settings.sensitivity.value, greaterThan(1.0));
+    expect(prefs.getDouble('mouse_sensitivity'), isNull);
+    await g.up();
+    await t.pumpAndSettle();
+    expect(prefs.getDouble('mouse_sensitivity'), settings.sensitivity.value);
   });
 
   testWidgets('purchased shows Pro 購入済み only', (t) async {

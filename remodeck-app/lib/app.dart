@@ -74,6 +74,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
       touching: _trackpadTouching,
       isPro: () => _proService.isPro,
       show: _showUsageTimerDialog,
+      canShow: () => _session.current.state == SessionState.connected,
     );
     // Ads and IAP are not available on web
     if (!kIsWeb) {
@@ -163,16 +164,23 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
       case SessionState.connected:
         _wasConnected = true;
         // Start the 15-minute usage timer on first connection (non-Pro only)
-        if (!_proService.isPro && !_usageTimerStarted) {
-          _usageTimerStarted = true;
-          _adService?.startUsageTimer();
+        if (!_proService.isPro) {
+          if (!_usageTimerStarted) {
+            _usageTimerStarted = true;
+            _adService?.startUsageTimer();
+          } else {
+            _adService?.resumeUsageTimer();
+          }
+          _usageGate.onBecameShowable();
         }
       case SessionState.failed || SessionState.idle:
         _wasConnected = false;
+        _adService?.pauseUsageTimer();
       case SessionState.connecting ||
           SessionState.reconnecting ||
           SessionState.awaitingApproval:
-        break; // keep the control screen if we were connected
+        // keep the control screen if we were connected
+        _adService?.pauseUsageTimer();
     }
     setState(() {});
   }
@@ -196,7 +204,9 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
                 Navigator.of(dialogContext).pop();
                 _usageGateShowing = false;
                 await _adService?.showInterstitial();
-                _adService?.startUsageTimer();
+                _adService?.startUsageTimer(
+                  running: _session.current.state == SessionState.connected,
+                );
               },
               onUpgradePro: () {
                 Navigator.of(dialogContext).pop();

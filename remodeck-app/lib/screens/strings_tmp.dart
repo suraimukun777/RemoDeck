@@ -133,3 +133,7 @@ const kAbout = '情報';
 const kVersion = 'バージョン';
 const kPrivacyPolicy = 'プライバシーポリシー';
 const kSupport = 'サポート';
+const kSaved = '保存しました';
+const kPurchaseUnavailable = '現在購入できません';
+const kPurchaseFailed = '処理に失敗しました';
+const kNothingToRestore = '復元できる購入はありませんでした';
