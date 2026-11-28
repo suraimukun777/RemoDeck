@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 /// RemoDeck design tokens (see DESIGN.md → Color).
 ///
 /// Dark is the DESIGN.md palette as-is; light keeps the same cool-slate
-/// "Industrial/Premium" direction. Primary and status colors are shared.
+/// "Industrial/Premium" direction with darker light-only primary and status
+/// shades so every text pair meets WCAG AA (4.5:1).
 @immutable
 class RemoDeckColors extends ThemeExtension<RemoDeckColors> {
   const RemoDeckColors({
@@ -78,15 +79,17 @@ class RemoDeckColors extends ThemeExtension<RemoDeckColors> {
     surface: Color(0xFFFFFFFF),
     surfaceHover: Color(0xFFE8ECF3),
     border: Color(0xFFD4DAE4),
-    primary: Color(0xFF3B82F6),
-    primaryDim: Color(0xFF2563EB),
+    // Light-only accent/status shades: >= 4.5:1 as text on background and
+    // surface, and with white text on top (WCAG AA, see DESIGN.md).
+    primary: Color(0xFF2563EB),
+    primaryDim: Color(0xFF1D4ED8),
     text: Color(0xFF0F172A),
     textMuted: Color(0xFF526075),
     textSecondary: Color(0xFF334155),
-    textDim: Color(0xFF64748B),
-    success: Color(0xFF22C55E),
-    warning: Color(0xFFF59E0B),
-    error: Color(0xFFEF4444),
+    textDim: Color(0xFF5F6B7E),
+    success: Color(0xFF15803D),
+    warning: Color(0xFFB45309),
+    error: Color(0xFFB91C1C),
     trackpadTop: Color(0xFFFFFFFF),
     trackpadBottom: Color(0xFFE9EDF4),
   );

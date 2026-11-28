@@ -46,7 +46,7 @@
   - Disconnected/Error: #EF4444
   - Info: #3B82F6 (same as primary)
 - **Dark mode:** Dark first. Light mode ships in v1 (Settings → 表示 / Appearance: 自動 (System) / ライト / ダーク; 自動 follows the iPhone).
-- **Light mode (v1):** Same Industrial/Premium direction -- cool slate neutrals, white panels. Primary (#3B82F6, Dim #2563EB) and the semantic colors are shared with dark.
+- **Light mode (v1):** Same Industrial/Premium direction -- cool slate neutrals, white panels. Primary and semantic colors use darker light-only shades so every text pair meets WCAG AA 4.5:1 (dark keeps the values above).
   - Background: #F3F5F9
   - Surface: #FFFFFF
   - Surface Hover: #E8ECF3
@@ -54,10 +54,11 @@
   - Text: #0F172A
   - Text Muted: #526075
   - Text Secondary (small captions): #334155 (dark: #94A3B8)
-  - Text Dim (hints): #64748B (dark: #475569)
+  - Text Dim (hints): #5F6B7E (dark: #475569)
+  - Primary: #2563EB, Primary Dim: #1D4ED8 (dark: #3B82F6 / #2563EB)
+  - Success: #15803D, Warning: #B45309, Error: #B91C1C (dark: #22C55E / #F59E0B / #EF4444)
   - Trackpad gradient: #FFFFFF → #E9EDF4 (dark: #1E2230 → #1A1D27), border primary at 18% (dark 8%)
-  - WCAG contrast (light): Text on Background 16.36:1, on Surface 17.85:1; Text Muted on Background 5.85:1, on Surface 6.39:1 (AA ≥ 4.5 ✓). Text Secondary 9.49 / 10.35:1. Text Dim (hints only) 4.36 / 4.76:1.
-  - Known: shared Primary/Error used as text on light Surface are 3.68:1 / 3.76:1 (AA large-text only); white on Primary buttons is 3.68:1 in both themes. Error SnackBars use #B91C1C (white text 6.5:1).
+  - WCAG contrast (light, all ≥ 4.5:1, asserted in `test/theme_test.dart`): Text on Background 16.36:1 / on Surface 17.85:1; Text Muted 5.85 / 6.39; Text Secondary 9.49 / 10.35; Text Dim 4.94 / 5.40; Primary 4.74 / 5.17; Primary Dim 6.14 / 6.70; Error 5.93 / 6.47; Warning 4.60 / 5.02; Success 4.60 / 5.02. White on Primary 5.17:1, on Primary Dim 6.70:1, on the error SnackBar fill (#B91C1C) 6.47:1.
 - **Tokens in code:** `RemoDeckColors` (`remodeck-app/lib/theme.dart`), a ThemeExtension read with `RemoDeckColors.of(context)`; no widget hardcodes colors.
 
 ## Spacing
@@ -102,7 +103,7 @@
 | Date | Decision | Rationale |
 |------|----------|-----------|
 | 2026-04-05 | Dark mode first | Competitors are all light-first. Dark reduces screen glare during PC use and creates premium feel. |
-| 2026-11-28 | Light mode added in v1 (System / Light / Dark), shared primary + status colors | Owner request; light palette keeps the cool-slate premium feel with WCAG AA text contrast. |
+| 2026-11-28 | Light mode added in v1 (System / Light / Dark), darker light-only primary + status shades | Owner request; light palette keeps the cool-slate premium feel and meets WCAG AA 4.5:1 for all text (ruling B8). |
 | 2026-11-28 | Japanese + English UI, every label single-line at 375pt | Enforced by `test/layout/no_wrap_test.dart` (ja/en, 375x667). |
 | 2026-04-05 | Electric blue (#3B82F6) as sole accent | Blue = connected/active. Restrained palette keeps focus on the control surface. |
 | 2026-04-05 | Cabinet Grotesk for display | Geometric, modern, distinctive from competitors' generic sans-serif. |

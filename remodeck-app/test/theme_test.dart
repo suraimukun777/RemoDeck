@@ -84,7 +84,7 @@ void main() {
     expect(theme.scaffoldBackgroundColor, const Color(0xFF0F1117));
   });
 
-  test('dark matches DESIGN.md; primary and status colors are shared', () {
+  test('dark matches DESIGN.md', () {
     const d = RemoDeckColors.dark, l = RemoDeckColors.light;
     expect(d.background, const Color(0xFF0F1117));
     expect(d.surface, const Color(0xFF1A1D27));
@@ -97,28 +97,38 @@ void main() {
     expect(d.success, const Color(0xFF22C55E));
     expect(d.warning, const Color(0xFFF59E0B));
     expect(d.error, const Color(0xFFEF4444));
-    for (final pick in <Color Function(RemoDeckColors)>[
-      (c) => c.primary,
-      (c) => c.primaryDim,
-      (c) => c.success,
-      (c) => c.warning,
-      (c) => c.error,
-    ]) {
-      expect(pick(l), pick(d));
-    }
     expect(l.background, isNot(d.background));
   });
 
-  test('light text meets WCAG AA (4.5:1) on background and surface', () {
+  group('light palette meets WCAG AA (4.5:1) for normal text', () {
     const l = RemoDeckColors.light;
-    for (final fg in [l.text, l.textMuted]) {
-      for (final bg in [l.background, l.surface]) {
-        expect(
-          contrast(fg, bg),
-          greaterThanOrEqualTo(4.5),
-          reason: '$fg on $bg',
-        );
+    final bgs = {'background': l.background, 'surface': l.surface};
+    final fgs = {
+      'text': l.text,
+      'textMuted': l.textMuted,
+      'textSecondary': l.textSecondary,
+      'textDim': l.textDim,
+      'primary': l.primary,
+      'primaryDim': l.primaryDim,
+      'error': l.error,
+      'warning': l.warning,
+      'success': l.success,
+    };
+    for (final f in fgs.entries) {
+      for (final b in bgs.entries) {
+        test('${f.key} on ${b.key}', () {
+          expect(contrast(f.value, b.value), greaterThanOrEqualTo(4.5));
+        });
       }
+    }
+    for (final fill in {
+      'primary': l.primary,
+      'primaryDim': l.primaryDim,
+      'errorFill': l.errorFill,
+    }.entries) {
+      test('onPrimary on ${fill.key}', () {
+        expect(contrast(l.onPrimary, fill.value), greaterThanOrEqualTo(4.5));
+      });
     }
   });
 
