@@ -155,7 +155,7 @@ final class WebSocketServer {
             consecutiveFailures += 1
             NSLog("RemoDeck: listener stopped (%@), restarting in %.0fs", "\(state)", delay)
             stopListener()
-            setStatus(.failed("待受を再開しています…"))
+            setStatus(.failed(String(localized: "Restarting listener…")))
             let g = listenerGeneration
             queue.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self, self.running, g == self.listenerGeneration else { return }
@@ -248,7 +248,7 @@ final class WebSocketServer {
                 NSLog("RemoDeck: clipboard from phone, not handled yet")   // never log the contents
             case .pairingStoreFailed:
                 NSLog("RemoDeck: approved pairing could not be saved to the Keychain")
-                onMain { $0.alert = "ペアリングを保存できませんでした。もう一度お試しください。" }
+                onMain { $0.alert = String(localized: "Could not save pairing. Please try again.") }
             }
         }
     }

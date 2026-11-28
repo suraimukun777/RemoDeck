@@ -13,7 +13,12 @@ final class AppModel: ObservableObject {
     @Published var serverStatus: ServerStatus = .starting
     @Published var connectedDevice: String?
     @Published var accessibilityGranted: Bool
-    @Published var updateAvailable: String?
+    @Published var updateAvailable: String?   // Task 10 sets this; the menu item is hidden while nil
+    @Published var macId: String?
+    @Published var loginItemEnabled = false
+    @Published var loginItemError: String?
+    /// Set by the app delegate: removes a device from the trust list and closes its sessions.
+    var revokeDevice: ((String) throws -> Void)?
     /// One-off problem to show in the menu (e.g. an approved pairing that could not be saved).
     @Published var alert: String?
     let trust: TrustStore
@@ -34,7 +39,7 @@ final class AppModel: ObservableObject {
             NSLog("RemoDeck: failed to load trusted devices: %@", String(describing: error))
             self.trust = UnavailableTrustStore()
             trustLoaded = false
-            serverStatus = .failed("信頼済みデバイスを読み込めませんでした (Keychain: \(error))")
+            serverStatus = .failed(String(format: String(localized: "Could not load trusted devices (%@)"), "\(error)"))
         }
     }
 }
@@ -47,4 +52,61 @@ private final class UnavailableTrustStore: TrustStore {
     func remove(id: String) throws { throw Unavailable() }
     func all() -> [TrustedDevice] { [] }
     func touch(id: String, at: Date) throws { throw Unavailable() }
+}
+
+// MARK: - UI state (Task 9)
+
+import ServiceManagement
+
+extension AppModel {
+    /// Port the server is actually listening on, once ready.
+    var listeningPort: UInt16? {
+        if case .ready(let p) = serverStatus { return p }
+        return nil
+    }
+
+    enum Icon { case normal, connected, warning }
+
+    var icon: Icon {
+        if !accessibilityGranted { return .warning }
+        if case .failed = serverStatus { return .warning }
+        return connectedDevice != nil ? .connected : .normal
+    }
+
+    var iconSymbol: String {
+        switch icon {
+        case .normal: return "display"
+        case .connected: return "display.and.arrow.down"
+        case .warning: return "exclamationmark.triangle"
+        }
+    }
+
+    func refreshLoginItem() {
+        loginItemEnabled = SMAppService.mainApp.status == .enabled
+    }
+
+    func setLoginItem(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            loginItemError = nil
+        } catch {
+            loginItemError = String(format: String(localized: "Login item failed: %@"), error.localizedDescription)
+        }
+        refreshLoginItem()
+    }
+
+    /// Enables the login item on the very first launch only.
+    func enableLoginItemOnFirstLaunch() {
+        let key = "didSetUpLoginItem"
+        if !UserDefaults.standard.bool(forKey: key) {
+            UserDefaults.standard.set(true, forKey: key)
+            setLoginItem(true)
+        } else {
+            refreshLoginItem()
+        }
+    }
+}
+
+func truncatedName(_ s: String, max: Int = 24) -> String {
+    s.count > max ? String(s.prefix(max)) + "…" : s
 }

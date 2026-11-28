@@ -1,18 +1,10 @@
 import Foundation
 
-/// Shows the pairing approval dialog (PROTOCOL.md §4.7). The real dialog arrives in Task 9.
+/// Shows the pairing approval dialog (PROTOCOL.md §4.7). See AlertApprovalPresenter.
 /// Called on the main thread. `decide` may be called from any thread, at most once.
 protocol ApprovalPresenting {
     func present(deviceName: String, sas: String, decide: @escaping (Bool) -> Void)
     func dismiss()
-}
-
-/// Until Task 9: logs the request and never decides, so pairing times out after 60s.
-struct PendingApproval: ApprovalPresenting {
-    func present(deviceName: String, sas: String, decide: @escaping (Bool) -> Void) {
-        NSLog("RemoDeck: pairing request from %@; no approval UI yet", deviceName)
-    }
-    func dismiss() { NSLog("RemoDeck: approval dialog dismissed") }
 }
 
 #if DEBUG
@@ -32,5 +24,5 @@ func makeApprovalPresenter() -> ApprovalPresenting {
     #if DEBUG
     if DebugAutoApprove.isEnabled { return DebugAutoApprove() }
     #endif
-    return PendingApproval()
+    return AlertApprovalPresenter()
 }

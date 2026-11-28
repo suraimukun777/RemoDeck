@@ -4,6 +4,7 @@ options:
   deploymentTarget:
     macOS: "13.0"
   createIntermediateGroups: true
+  developmentLanguage: en
 packages:
   RemoDeckCore:
     path: RemoDeckCore
@@ -30,6 +31,7 @@ targets:
         CFBundleVersion: "1"
         LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
         LSUIElement: true
+        CFBundleLocalizations: [en, ja]
         NSHumanReadableCopyright: "© 2026 RemoDeck"
         NSLocalNetworkUsageDescription: "RemoDeck は同じネットワーク上の iPhone から接続を受け付けるためにローカルネットワークを使用します。"
         NSBonjourServices:
