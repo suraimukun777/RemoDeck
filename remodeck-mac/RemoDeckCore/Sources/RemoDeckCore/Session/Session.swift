@@ -27,6 +27,8 @@ public enum Outbound: Equatable {
     /// Takeover (§4.8): the server must call `takenOver()` on the session with this id.
     case kickSession(UUID)
     case clipboardFromPhone(String)
+    /// The user approved a pairing but the trusted-device list could not be saved; tell the user on the Mac.
+    case pairingStoreFailed
 }
 
 /// Per-connection Mac state machine, PROTOCOL.md §8.1. Pure logic: no networking, clock injected.
@@ -106,7 +108,7 @@ public final class Session {
         } catch {
             // No pair_result reason fits a local storage failure; close without claiming success (§7: the phone
             // treats a bare disconnect as a non-final failure and the user can retry).
-            return finish(out, cancelDialog: false)
+            return finish(out + [.pairingStoreFailed], cancelDialog: false)
         }
         deviceId = device.id
         guard send(.pairResult(approved: true, reason: nil), into: &out) else { return out }
@@ -136,6 +138,13 @@ public final class Session {
         send(.error(code: ErrorCode.takenOver), into: &out)
         state = .closed
         return out.last == .close ? out : out + [.close]
+    }
+
+    /// The device was removed from the trusted list (§7 revocation). Releases the slot and closes;
+    /// every later frame is ignored. The server executes this before closing the transport.
+    public func revoked() -> [Outbound] {
+        if case .closed = state { return [] }
+        return finish([])
     }
 
     // MARK: - WAIT_HELLO (§4.2)

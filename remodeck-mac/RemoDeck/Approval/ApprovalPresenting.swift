@@ -10,7 +10,7 @@ protocol ApprovalPresenting {
 /// Until Task 9: logs the request and never decides, so pairing times out after 60s.
 struct PendingApproval: ApprovalPresenting {
     func present(deviceName: String, sas: String, decide: @escaping (Bool) -> Void) {
-        NSLog("RemoDeck: pairing request from %@ (SAS %@); no approval UI yet", deviceName, sas)
+        NSLog("RemoDeck: pairing request from %@; no approval UI yet", deviceName)
     }
     func dismiss() { NSLog("RemoDeck: approval dialog dismissed") }
 }

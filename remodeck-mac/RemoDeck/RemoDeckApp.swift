@@ -54,6 +54,10 @@ struct MenuContent: View {
     var body: some View {
         Text(statusText)
         if let device = model.connectedDevice { Text("接続中: \(device)") }
+        if let alert = model.alert {
+            Text("⚠︎ \(alert)")
+            Button("閉じる") { model.alert = nil }
+        }
         Divider()
         Button("RemoDeck を終了") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }

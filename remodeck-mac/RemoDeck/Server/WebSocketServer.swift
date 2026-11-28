@@ -83,6 +83,8 @@ final class WebSocketServer {
             try trust.remove(id: deviceId)
             for c in connections.values where c.session.deviceId == deviceId {
                 NSLog("RemoDeck: revoked %@, closing session %@", deviceId, c.id.uuidString)
+                // Session first: it releases the slot and stops accepting input before the socket closes.
+                execute(c.session.revoked(), for: c)
                 c.close()
             }
         }
@@ -105,7 +107,6 @@ final class WebSocketServer {
         setStatus(.starting)
 
         let params = NWParameters.tcp
-        params.allowLocalEndpointReuse = true
         let ws = NWProtocolWebSocket.Options()
         ws.autoReplyPing = true
         ws.maximumMessageSize = FrameCipher.maxFrameBytes   // §2: larger frames close the connection
@@ -126,7 +127,7 @@ final class WebSocketServer {
         l.service = NWListener.Service(name: serviceName, type: Self.serviceType, domain: nil,
                                        txtRecord: NWTXTRecord(["v": "1", "id": macId]))
         l.stateUpdateHandler = { [weak self, weak l] state in
-            guard let self else { return }
+            guard let self, generation == self.listenerGeneration, self.running else { return }
             if case .ready = state, let p = l?.port?.rawValue { self.consecutiveFailures = 0; self.setStatus(.ready(port: p)) }
             self.handle(state: Self.like(state), generation: generation)
         }
@@ -233,8 +234,11 @@ final class WebSocketServer {
                 onMain { $0.connectedDevice = nil }
             case .kickSession(let id):
                 if let other = connections[id] { execute(other.session.takenOver(), for: other) }
-            case .clipboardFromPhone(let text):
-                NSLog("RemoDeck: clipboard from phone (%d chars), not handled yet", text.count)
+            case .clipboardFromPhone:
+                NSLog("RemoDeck: clipboard from phone, not handled yet")   // never log the contents
+            case .pairingStoreFailed:
+                NSLog("RemoDeck: approved pairing could not be saved to the Keychain")
+                onMain { $0.alert = "ペアリングを保存できませんでした。もう一度お試しください。" }
             }
         }
     }

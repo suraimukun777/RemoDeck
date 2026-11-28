@@ -53,7 +53,8 @@ final class ConnectionAdapter {
 
     private func receiveNext() {
         connection.receiveMessage { [weak self] content, context, _, error in
-            guard let self, !self.reportedClosed else { return }
+            // Once closing (Session closed / revoked), no further frame may reach the Session.
+            guard let self, !self.reportedClosed, !self.closing else { return }
             if error != nil { self.cancel(); return }
             guard let meta = context?.protocolMetadata(definition: NWProtocolWebSocket.definition)
                     as? NWProtocolWebSocket.Metadata else {

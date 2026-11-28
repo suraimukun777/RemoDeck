@@ -14,6 +14,8 @@ final class AppModel: ObservableObject {
     @Published var connectedDevice: String?
     @Published var accessibilityGranted: Bool
     @Published var updateAvailable: String?
+    /// One-off problem to show in the menu (e.g. an approved pairing that could not be saved).
+    @Published var alert: String?
     let trust: TrustStore
     /// False when the trusted-device list could not be loaded; the server must not start then
     /// (an empty list would silently "forget" every paired iPhone).

@@ -202,6 +202,7 @@ final class SessionTests: XCTestCase {
         let out = s.approvalDecided(true)
         XCTAssertEqual(out.last, .close)
         XCTAssertFalse(out.contains(.cancelApproval))
+        XCTAssertTrue(out.contains(.pairingStoreFailed), "the user must learn the approval was not saved")
         for f in binaries(out) {
             XCTAssertNotEqual(try p.open(f), .pairResult(approved: true, reason: nil))
         }
@@ -324,6 +325,16 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(out.last, .close)
         XCTAssertFalse(out.contains { if case .kickSession = $0 { return true } else { return false } })
         XCTAssertEqual(arbiter.activeDeviceName, "iPhone A")
+    }
+
+    func test_revokedClosesActiveSessionAndFreesSlot() throws {
+        let p = FakePhone(mode: .resume); try pairDevice(p)
+        let s = try connectedResume(p)
+        XCTAssertEqual(s.revoked(), [.close, .deviceDisconnected])
+        XCTAssertNil(arbiter.activeDeviceName)
+        XCTAssertEqual(s.receive(p.send(.mouseMove(dx: 1, dy: 1))), [])
+        XCTAssertEqual(s.receive(.closed), [])
+        XCTAssertEqual(s.revoked(), [])
     }
 
     func test_busyTimesOutAfter60s() throws {
