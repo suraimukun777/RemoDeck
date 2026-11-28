@@ -455,16 +455,63 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(s.receive(p.send(.mouseClick(.left))), [.input([.click(.left, count: 1)])])
     }
 
-    func test_inputWhilePermissionMissingSendsError() throws {
+    func test_permissionMissingSentOnceRightAfterConnected() throws {
         let p = FakePhone(mode: .resume); try pairDevice(p)
         let s = makeSession(permission: { false })
         try handshake(s, p)
-        XCTAssertEqual(try p.open(binaries(s.receive(p.confirm()))[0]), .connected(name: "MacBook Pro", os: "macos"))
-        let out = s.receive(p.send(.mouseMove(dx: 1, dy: 1)))
-        XCTAssertEqual(out.count, 1)
-        XCTAssertEqual(try p.open(binaries(out)[0]), .error(code: "mac_permission_missing"))
-        // still open: ping works
-        XCTAssertEqual(try p.open(binaries(s.receive(p.send(.ping)))[0]), .pong)
+        let out = s.receive(p.confirm())
+        let frames = binaries(out)
+        XCTAssertEqual(frames.count, 2)
+        XCTAssertEqual(try p.open(frames[0]), .connected(name: "MacBook Pro", os: "macos"))
+        XCTAssertEqual(try p.open(frames[1]), .error(code: "mac_permission_missing"))
+        XCTAssertFalse(out.contains(.close), "non-closing")
+        // Already told: 120 Hz input is dropped silently, not answered once per message.
+        for _ in 0..<5 { XCTAssertEqual(s.receive(p.send(.mouseMove(dx: 1, dy: 1))), []) }
+        XCTAssertEqual(s.receive(p: p, .ping), .pong, "still open")
+    }
+
+    func test_permissionMissingSentOncePerChange() throws {
+        var granted = true
+        let p = FakePhone(mode: .resume); try pairDevice(p)
+        let s = makeSession(permission: { granted })
+        try handshake(s, p)
+        let connected = binaries(s.receive(p.confirm()))
+        XCTAssertEqual(connected.count, 1, "connected only")
+        XCTAssertEqual(try p.open(connected[0]), .connected(name: "MacBook Pro", os: "macos"))
+        // Lost: input arriving before the server relays the change still tells the phone, once.
+        granted = false
+        let first = s.receive(p.send(.mouseMove(dx: 1, dy: 1)))
+        XCTAssertEqual(first.count, 1)
+        XCTAssertEqual(try p.open(binaries(first)[0]), .error(code: "mac_permission_missing"))
+        XCTAssertEqual(s.permissionChanged(false), [], "already notified for this change")
+        XCTAssertEqual(s.receive(p.send(.mouseMove(dx: 1, dy: 1))), [])
+        // Back: one mac_permission_ok, then input flows again.
+        granted = true
+        let ok = s.permissionChanged(true)
+        XCTAssertEqual(ok.count, 1)
+        XCTAssertEqual(try p.open(binaries(ok)[0]), .macPermissionOk)
+        XCTAssertEqual(s.permissionChanged(true), [])
+        XCTAssertEqual(s.receive(p.send(.mouseMove(dx: 2, dy: 2))), [.input([.move(dx: 2, dy: 2)])])
+        // Lost again, relayed by the server first: one missing, then silence.
+        granted = false
+        let missing = s.permissionChanged(false)
+        XCTAssertEqual(try p.open(binaries(missing)[0]), .error(code: "mac_permission_missing"))
+        XCTAssertFalse(missing.contains(.close))
+        XCTAssertEqual(s.receive(p.send(.mouseMove(dx: 1, dy: 1))), [])
+        XCTAssertEqual(s.permissionChanged(false), [])
+    }
+
+    func test_permissionChangedOnlyMattersWhenActive() throws {
+        let s = makeSession(permission: { false })
+        XCTAssertEqual(s.permissionChanged(false), [])
+        XCTAssertEqual(s.permissionChanged(true), [])
+        let pa = FakePhone(name: "iPhone A", mode: .resume); try pairDevice(pa)
+        let pb = FakePhone(name: "iPhone B", mode: .resume); try pairDevice(pb)
+        _ = try connectedResume(pa)
+        let sb = makeSession(permission: { false })
+        try handshake(sb, pb)
+        XCTAssertEqual(binaries(sb.receive(pb.confirm())).count, 1, "busy only, no permission notice before ACTIVE")
+        XCTAssertEqual(sb.permissionChanged(false), [])
     }
 
     func test_activeConfirmAgainIsProtocolError() throws {

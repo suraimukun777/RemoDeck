@@ -191,7 +191,7 @@ public enum ControlMessage: Equatable {
     }
 }
 
-/// Error codes (PROTOCOL.md §7; `mac_permission_missing` is the Mac app's own accessibility-permission code).
+/// Error codes (PROTOCOL.md §7). `mac_permission_missing` is the one non-closing, non-final code (§6.1, §7).
 public enum ErrorCode {
     public static let versionMismatch = "version_mismatch"
     public static let protocolError = "protocol_error"
@@ -217,6 +217,8 @@ public enum MacMessage: Equatable {
     case error(code: String, min: Int? = nil)
     case pong
     case clipboardSync(String)
+    /// Accessibility permission is back after `error(mac_permission_missing)` (§6.1). Non-closing.
+    case macPermissionOk
 
     /// Hand-built so key order is the spec's and `reason` is an explicit `null` (§9.4 byte example).
     public func encode() -> Data {
@@ -234,6 +236,8 @@ public enum MacMessage: Equatable {
             s = "{\"type\":\"pong\"}"
         case let .clipboardSync(text):
             s = "{\"type\":\"clipboard_sync\",\"text\":\(jsonString(text))}"
+        case .macPermissionOk:
+            s = "{\"type\":\"mac_permission_ok\"}"
         }
         return Data(s.utf8)
     }
@@ -259,6 +263,7 @@ public enum MacMessage: Equatable {
             return .error(code: try str(o, "code"), min: min)
         case "pong": return .pong
         case "clipboard_sync": return .clipboardSync(try str(o, "text"))
+        case "mac_permission_ok": return .macPermissionOk
         default: throw WireError.unknownType
         }
     }

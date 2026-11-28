@@ -35,7 +35,7 @@
                                                      復号できて初めて「接続要求」として扱う
   ◀─────────────  Mac の最初のメッセージ: connected / pair_result / busy / error
   ─────────────▶  制御メッセージ（mouse_move など）
-  ◀─────────────  pong / clipboard_sync / error
+  ◀─────────────  pong / clipboard_sync / mac_permission_ok / error
 ```
 
 - ハンドシェイクは平文 JSON のテキストフレーム3通（①②③）。
@@ -308,6 +308,8 @@ SAS は6桁（100万通り）しかない。もし一方が**相手の使い捨�
 - 許可ダイアログが閉じたら（どの結果でも）、またはダイアログ前に `pair` ハンドシェイクが終わったら、「進行中の `pair` ハンドシェイク」を解除する。
 - iPhone は `pair_result(approved:true)` を受けた時点で `s_m.pub`、`macId`、`hello_ack.name` を許可済み Mac として保存する。
 - `resume` で許可済みのとき、Mac は保存済み端末名を `hello.name` で更新してよい。
+- **同じ端末の再接続（黙った置き換え）**: 端末の同一性は `TrustedDevice.id`（`s_i.pub` から §3.3 の式で計算）で判定する。確認済みになった新しい接続（`resume` の `confirm` 後、または `pair` の許可後）の端末が、操作枠を持っている ACTIVE の接続と同じ端末なら、Mac は MUST `busy` を送らずに置き換える: 古い接続には暗号化された `{"type":"error","code":"taken_over"}` を送って閉じ（その接続で押されたままのマウスボタン・キーは離す）、新しい接続に `connected` を送る。Wi-Fi の切断やスリープの後、TCP の切断に気づく前の古い接続が残っていても、iPhone が自分の名前で `busy` を受けて締め出されないようにするためである。Mac のメニューは「接続中」のまま（切断→接続の表示を挟まない）。古い接続側で `taken_over` を受けた iPhone は、それが既に捨てた（新しい接続に置き換えた）接続ならこれを無視する。名前が同じでも鍵が違う端末は別の端末であり、`busy` になる。
+- **アクセシビリティ権限**: `connected` を送った時点で Mac にアクセシビリティ権限がなければ、Mac は `connected` の直後に `{"type":"error","code":"mac_permission_missing"}`（暗号化、切断しない）を送る（§6.1）。
 
 ### 4.8 使用中（busy）と交代（takeover）
 
@@ -396,15 +398,25 @@ SAS は6桁（100万通り）しかない。もし一方が**相手の使い捨�
 | `connected` | `name`: string（Mac 名）、`os`: `"macos"` | 操作開始が許されたとき |
 | `pair_result` | `approved`: bool、`reason`: `"denied"` \| `"timeout"` \| `"rate_limited"` \| `null` | `pair` の結果 |
 | `busy` | `holder`: string（使用中の端末名） | 他の端末が使用中 |
-| `error` | `code`: string（§7） | 切断の直前 |
+| `error` | `code`: string（§7） | 切断の直前。例外: `mac_permission_missing` は切断しない（下記） |
 | `pong` | なし | `ping` への応答 |
 | `clipboard_sync` | `text`: string | Mac のクリップボードが変わったとき（接続中のみ） |
+| `mac_permission_ok` | なし | `mac_permission_missing` を送った後、アクセシビリティ権限が戻ったとき（ACTIVE のみ） |
 
 ```json
 {"type":"connected","name":"MacBook Pro","os":"macos"}
 {"type":"pair_result","approved":false,"reason":"denied"}
 {"type":"busy","holder":"iPhone 15 Pro"}
+{"type":"error","code":"mac_permission_missing"}
+{"type":"mac_permission_ok"}
 ```
+
+**アクセシビリティ権限の通知**（ACTIVE のみ、暗号化、どちらも切断しない・最終的な失敗ではない）:
+
+- Mac は入力の注入に macOS のアクセシビリティ権限を必要とする。権限がない間に受けた入力メッセージ（`mouse_*`・`scroll`・`key_*`・`text_input`・`media`）は MUST 捨てる（後で再生しない）。`ping` と `clipboard_sync` は影響を受けない。
+- Mac は、権限がないことを `{"type":"error","code":"mac_permission_missing"}` で、戻ったことを `{"type":"mac_permission_ok"}` で知らせる。どちらも **ACTIVE の接続ごとに、権限の状態が変わるたびに1回だけ** 送る。入力メッセージごとには送らない（`mouse_move` は毎秒100回以上来る）。
+- 送る時: (1) `connected` の直後、その時点で権限がなければ `mac_permission_missing`。(2) ACTIVE 中に権限が失われたら `mac_permission_missing`、戻ったら `mac_permission_ok`（直前に `mac_permission_missing` を送っていた場合だけ）。権限の変化を Mac が検出する前に入力が届いた場合は、その入力の処理時に送ってよい（それでも変化1回につき1通）。
+- iPhone は `mac_permission_missing` を受けたら「Mac でアクセシビリティを許可してください」のような案内を出し、接続は保ったまま、`mac_permission_ok` を受けたら案内を消す。再接続や再試行はしない。
 
 ### 6.2 iPhone → Mac
 
@@ -468,11 +480,12 @@ SAS は6桁（100万通り）しかない。もし一方が**相手の使い捨�
 | `busy_pairing` | 平文（`hello_ack` の代わり） | Mac | 別の `pair` ハンドシェイクが進行中（`pair` のみ） | 「Mac で別の接続を確認中です」と表示（平文の失敗） |
 | `pairing_limited` | 平文（`hello_ack` の代わり） | Mac | ペアリング予算（60秒に10件）を使い切った（`pair` のみ）。暗号化後の `pair_result.reason:"rate_limited"`（鍵ごとの制限）とは別物 | 「しばらく待ってから再度お試しください」と表示（平文の失敗） |
 | `not_paired` | 暗号化（Mac の最初のメッセージ） | Mac | `resume` だが許可済みでない（取り消された） | 「この Mac での許可が取り消されました」。再試行しない、ペアリングからやり直せるようにする |
-| `taken_over` | 暗号化 | Mac | 別の端末に交代された | 再試行しない |
+| `taken_over` | 暗号化 | Mac | 別の端末に交代された、または同じ端末の新しい接続に置き換えられた（§4.7） | 再試行しない（既に捨てた接続で受けたものは無視） |
+| `mac_permission_missing` | 暗号化（ACTIVE のみ） | Mac | Mac にアクセシビリティ権限がなく、入力を捨てている（§6.1）。**切断しない** | 案内を表示し、接続は保つ。`mac_permission_ok` で案内を消す。最終的な失敗ではない |
 
-- `error` を送った側はその直後に WebSocket を閉じる。
+- `error` を送った側はその直後に WebSocket を閉じる。**唯一の例外は `mac_permission_missing`** で、これは通知であり接続は続く（§6.1）。
 - **平文の失敗は認証されていない**: ハンドシェイク中の平文 `error`（`version_mismatch`・`protocol_error`・`busy_pairing`・`pairing_limited`）、`hello_ack` の検査失敗（`macIdentityChanged` を含む）、切断・タイムアウトは、同じ LAN の第三者が偽造・誘発できる。iPhone は `resume` 中にこれらを受けたら理由を表示してよいが、**自動再接続を止めてはならない**（通常の間隔で再試行を続ける）。`pair` は元々自動再試行しないので、理由を表示して終わる。
-- **最終的な失敗として扱ってよいのは、暗号化チャネル内（`k_r2i` で正しく復号できたフレーム）で受け取ったものだけ**: `not_paired`、`taken_over`、`pair_result(approved:false, ...)`。
+- **最終的な失敗として扱ってよいのは、暗号化チャネル内（`k_r2i` で正しく復号できたフレーム）で受け取ったものだけ**: `not_paired`、`taken_over`、`pair_result(approved:false, ...)`。`mac_permission_missing` は暗号化されていても最終的な失敗ではない。
 - 次の場合は `error` を送らずに即切断する: `reveal` の検査失敗（形式・base64・commit 不一致・全ゼロ DH）、`confirm` の検査失敗、復号失敗、counter 違反、フレーム長超過、ハンドシェイク後のテキストフレーム、ハンドシェイク中の想定外のフレーム種別。
 - iPhone は検査に失敗したとき（§4.3）は何も送らずに切断する。
 - WebSocket の close code は参考情報（正常 1000、それ以外 1002/1008 等）で、受信側は理由の判断に使わない。
@@ -528,7 +541,8 @@ SAS は6桁（100万通り）しかない。もし一方が**相手の使い捨�
         ▼                        │
    ┌──────────┐ ◀────────────────┘
    │  ACTIVE  │  制御メッセージを入力に変換。ping → pong。
-   └──────────┘  他端末の takeover → error(taken_over) → CLOSED
+   └──────────┘  他端末の takeover、または同じ端末の新しい接続 → error(taken_over) → CLOSED
+                 権限なし → error(mac_permission_missing)（変化ごとに1回、切断しない）、戻ったら mac_permission_ok
         │ 切断 → 枠を解放 → CLOSED
 ```
 
@@ -551,7 +565,9 @@ SAS は6桁（100万通り）しかない。もし一方が**相手の使い捨�
                                           │          ├─ 切り替える → takeover 送信 → connected を待つ
                                           │          └─ やめる → 切断
                                           ▼ connected（os を記録）
-                                       CONNECTED ── error(taken_over) → FAILED(takenOver)
+                                       CONNECTED ── error(taken_over) → FAILED(takenOver)（既に捨てた接続で受けたものは無視）
+                                          │ error(mac_permission_missing) → 案内を表示（接続は続く）
+                                          │ mac_permission_ok → 案内を消す
                                           │
                                           └─ 通信断 → RECONNECTING（mode=resume で CONNECTING から）
 ```

@@ -81,13 +81,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSLog("RemoDeck: accessibility permission %@", granted ? "granted" : "missing")
             MainActor.assumeIsolated {   // poll() runs on main
                 model.accessibilityGranted = granted
-                if !granted { self?.server?.permissionLost() }
+                self?.server?.permissionChanged(granted: granted)
             }
         }
         let monitor = permission
-        permissionTimer = Timer.scheduledTimer(withTimeInterval: monitor.interval, repeats: true) { _ in
-            monitor.poll()
-        }
+        // .common modes: keep polling while a menu is open or a window is being dragged/resized.
+        let timer = Timer(timeInterval: monitor.interval, repeats: true) { _ in monitor.poll() }
+        RunLoop.main.add(timer, forMode: .common)
+        permissionTimer = timer
     }
 }
 

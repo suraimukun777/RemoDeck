@@ -64,6 +64,8 @@ public final class Session {
     private var state: State = .waitHello
     private var cipher: FrameCipher?
     private var pairingToken: Arbiter.PairingToken?
+    /// The phone was sent `mac_permission_missing` and not yet `mac_permission_ok` (§6.1).
+    private var phoneToldPermissionMissing = false
 
     public init(id: UUID = UUID(), macName: String, identity: Curve25519.KeyAgreement.PrivateKey,
                 trust: TrustStore, arbiter: Arbiter, now: @escaping () -> Date = Date.init,
@@ -258,7 +260,9 @@ public final class Session {
         var out: [Outbound] = []
         state = .active(deviceName: deviceName)
         guard send(.connected(name: macName, os: "macos"), into: &out) else { return out }
-        return out + [.deviceConnected(name: deviceName)]
+        out.append(.deviceConnected(name: deviceName))
+        // §6.1: a phone that connects while Accessibility is off learns it right away, not on its first input.
+        return out + permissionNotice(granted: permissionGranted())
     }
 
     // MARK: - BUSY (§4.8)
@@ -300,12 +304,30 @@ public final class Session {
             return [.clipboardFromPhone(text)]
         default:
             guard let commands = try? InputTranslator.translate(msg), !commands.isEmpty else { return [] }
-            guard permissionGranted() else {
-                send(.error(code: ErrorCode.macPermissionMissing), into: &out)
-                return out
-            }
-            return [.input(commands)]
+            // Input is dropped while Accessibility is off; the phone hears about it once per change
+            // (not once per message: mouse_move arrives at ~120 Hz).
+            let granted = permissionGranted()
+            let notice = permissionNotice(granted: granted)
+            return granted ? notice + [.input(commands)] : notice
         }
+    }
+
+    // MARK: - Accessibility permission (§6.1)
+
+    /// Accessibility changed on the Mac (the server relays the monitor's change to every session).
+    /// ACTIVE only: tells the phone once per change, `error(mac_permission_missing)` or `mac_permission_ok`.
+    public func permissionChanged(_ granted: Bool) -> [Outbound] {
+        guard case .active = state else { return [] }
+        return permissionNotice(granted: granted)
+    }
+
+    /// Sends a notice only when `granted` differs from what the phone was last told. Never closes.
+    private func permissionNotice(granted: Bool) -> [Outbound] {
+        guard granted == phoneToldPermissionMissing else { return [] }
+        phoneToldPermissionMissing = !granted
+        var out: [Outbound] = []
+        send(granted ? .macPermissionOk : .error(code: ErrorCode.macPermissionMissing), into: &out)
+        return out
     }
 
     // MARK: - Clipboard to the phone

@@ -193,6 +193,20 @@ final class PhoneSession {
 
     func send(_ m: ControlMessage) throws { try ws.send(.binary(try cipher.seal(try m.encode()))) }
 
+    /// §6.1 notices that never close the connection. Returns true if `m` was one (and reports it).
+    static func isPermissionNotice(_ m: MacMessage) -> Bool {
+        switch m {
+        case .error(ErrorCode.macPermissionMissing, _):
+            FileHandle.standardError.write(Data("rdclient: Mac has no Accessibility permission; input is dropped until it is granted\n".utf8))
+            return true
+        case .macPermissionOk:
+            FileHandle.standardError.write(Data("rdclient: Mac Accessibility permission is back\n".utf8))
+            return true
+        default:
+            return false
+        }
+    }
+
     func receive(timeout: TimeInterval) throws -> MacMessage {
         guard case .binary(let frame) = try ws.receive(timeout: timeout) else {
             ws.close(); throw fail("text frame after handshake")
@@ -261,6 +275,7 @@ func control(_ addr: String, _ message: ControlMessage, takeover: Bool) throws {
     while true {
         switch try s.receive(timeout: 5) {
         case .pong: s.ws.close(); print("sent"); return
+        case let m where PhoneSession.isPermissionNotice(m): continue   // non-closing (§6.1)
         case .error(let code, _): s.ws.close(); throw fail("Mac error: \(code)")
         default: continue   // e.g. clipboard_sync
         }
@@ -279,9 +294,16 @@ func listen(_ addr: String, seconds: Double, takeover: Bool) throws {
     let end = Date().addingTimeInterval(seconds)
     while Date() < end {
         do {
-            if case .clipboardSync(let t) = try s.receive(timeout: max(0.1, end.timeIntervalSinceNow)) {
+            switch try s.receive(timeout: max(0.1, end.timeIntervalSinceNow)) {
+            case .clipboardSync(let t):
                 print("clipboard_sync received: \(t.utf8.count) bytes")   // lengths only
                 fflush(stdout)
+            case let m where PhoneSession.isPermissionNotice(m):
+                break
+            case .error(let code, _):
+                s.ws.close(); throw fail("Mac error: \(code)")   // e.g. taken_over (final, §7)
+            default:
+                break
             }
         } catch let e as Failure where e.description == "timeout" {
             // receive() closes the socket on timeout: the listen window is over.

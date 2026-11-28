@@ -88,9 +88,13 @@ final class WebSocketServer {
         }
     }
 
-    /// Accessibility was lost: drop any held-button state (the next session must not start mid-drag).
-    func permissionLost() {
-        queue.async { [self] in injector.releaseAll() }
+    /// Accessibility changed. Lost: drop any held-button state (the next session must not start mid-drag).
+    /// Either way the ACTIVE phone is told once (§6.1: mac_permission_missing / mac_permission_ok).
+    func permissionChanged(granted: Bool) {
+        queue.async { [self] in
+            if !granted { injector.releaseAll() }
+            for c in Array(connections.values) { execute(c.session.permissionChanged(granted), for: c) }
+        }
     }
 
     /// Removes the device from the trusted list and closes every session belonging to it.
