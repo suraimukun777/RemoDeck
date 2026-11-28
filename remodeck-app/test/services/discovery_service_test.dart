@@ -128,6 +128,55 @@ void main() {
     expect(svc.localNetworkLikelyDenied, isFalse);
   });
 
+  test('lost removes only the matching same-name entry', () async {
+    await svc.start();
+    var f = svc.macs.skip(1).first;
+    b.emitFound(ep('Mac', '10.0.0.1', id: idA));
+    b.emitFound(ep('Mac', '10.0.0.2', id: idB));
+    expect((await f).length, 2);
+    f = next(svc);
+    b.emitLost('Mac');
+    final list = await f;
+    expect(list.length, 1);
+  });
+
+  test('paired store failure does not wedge emits', () async {
+    final thr = DiscoveryService(b, _ThrowingStore(), now: () => clock);
+    final errs = <Object>[];
+    thr.errors.listen(errs.add);
+    await thr.start();
+    var f = next(thr);
+    b.emitFound(ep('A', '10.0.0.1', id: idA));
+    expect((await f).single.isPaired, isFalse);
+    f = next(thr);
+    b.emitFound(ep('B', '10.0.0.2', id: idB));
+    expect((await f).length, 2);
+    expect(errs.length, 2);
+  });
+
+  test('refresh re-emits and dispose closes', () async {
+    await svc.start();
+    final f = next(svc);
+    svc.refresh();
+    expect(await f, isEmpty);
+    await svc.dispose();
+    expect(svc.macs.isBroadcast, isTrue);
+  });
+
+  test('wsUri brackets ipv6 and strips trailing dot', () {
+    expect(ep('a', '10.0.0.1').wsUri.toString(), 'ws://10.0.0.1:8765');
+    expect(ep('a', 'mac.local.').wsUri.toString(), 'ws://mac.local:8765');
+    expect(ep('a', 'fe80::1').wsUri.toString(), 'ws://[fe80::1]:8765');
+    expect(
+      DiscoveryService.parseManual('[fe80::1]:8765')!.wsUri.host,
+      'fe80::1',
+    );
+  });
+
+  test('parseManual returns null on malformed percent-encoding', () {
+    expect(DiscoveryService.parseManual('remodeck://1.2.3.4:5?id=%zz'), isNull);
+  });
+
   test('validMacId', () {
     expect(validMacId(idA), idA);
     expect(validMacId('ABCDEF0123456789'), isNull);
@@ -172,4 +221,10 @@ void main() {
       expect(DiscoveryService.parseManual(bad), isNull, reason: bad);
     }
   });
+}
+
+class _ThrowingStore extends PairedMacStore {
+  _ThrowingStore() : super(MemorySecureKV());
+  @override
+  Future<List<PairedMac>> all() async => throw StateError('keychain');
 }

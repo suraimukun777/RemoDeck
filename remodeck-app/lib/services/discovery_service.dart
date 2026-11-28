@@ -28,6 +28,14 @@ class MacEndpoint {
 
   /// Raw TXT `v` value, or null if absent.
   final String? txtVersion;
+
+  /// WebSocket URI. IPv6 hosts are bracketed by [Uri]; a trailing dot on a
+  /// hostname (`mac.local.`) is stripped.
+  Uri get wsUri {
+    var h = host;
+    if (!h.contains(':') && h.endsWith('.')) h = h.substring(0, h.length - 1);
+    return Uri(scheme: 'ws', host: h, port: port);
+  }
 }
 
 abstract class BonjourBrowser {
@@ -80,6 +88,8 @@ class BonsoirBrowser implements BonjourBrowser {
       _sub = d.eventStream?.listen(_onEvent, onError: _errors.add);
       await d.start();
     } catch (e) {
+      await _sub?.cancel();
+      _sub = null;
       _discovery = null;
       _errors.add(e);
     }
@@ -87,10 +97,11 @@ class BonsoirBrowser implements BonjourBrowser {
 
   void _onEvent(BonsoirDiscoveryEvent e) {
     final s = e.service;
-    if (s == null) return;
+    final d = _discovery;
+    if (s == null || d == null) return;
     switch (e.type) {
       case BonsoirDiscoveryEventType.discoveryServiceFound:
-        s.resolve(_discovery!.serviceResolver).catchError(_errors.add);
+        s.resolve(d.serviceResolver).catchError(_errors.add);
       case BonsoirDiscoveryEventType.discoveryServiceResolved:
         if (s is ResolvedBonsoirService && s.host != null) {
           _found.add(
@@ -136,7 +147,9 @@ class DiscoveryService {
   final Duration denyAfter;
 
   final _entries = <String, MacEndpoint>{};
+  final _nameKey = <String, String>{};
   final _out = StreamController<List<DiscoveredMac>>.broadcast();
+  final _errs = StreamController<Object>.broadcast();
   final _subs = <StreamSubscription<Object?>>[];
   DateTime? _startedAt;
   bool _errorSeen = false;
@@ -144,6 +157,18 @@ class DiscoveryService {
   Future<void> _tail = Future.value();
 
   Stream<List<DiscoveredMac>> get macs => _out.stream;
+
+  /// Non-fatal errors (e.g. paired-store lookup failures).
+  Stream<Object> get errors => _errs.stream;
+
+  /// Re-emits the current list (e.g. so isPaired updates after pairing).
+  void refresh() => _emit();
+
+  Future<void> dispose() async {
+    await stop();
+    await _out.close();
+    await _errs.close();
+  }
 
   /// iOS does not report a denied Local Network permission, so infer it:
   /// nothing found [denyAfter] after start, and the browser reported an error.
@@ -178,6 +203,7 @@ class DiscoveryService {
     _subs.clear();
     _startedAt = null;
     _entries.clear();
+    _nameKey.clear();
     _anyFound = false;
     _errorSeen = false;
     await _browser.stop();
@@ -185,12 +211,15 @@ class DiscoveryService {
 
   void _onFound(MacEndpoint e) {
     _anyFound = true;
-    _entries[_key(e)] = e; // latest host/port wins
+    final k = _key(e);
+    _entries[k] = e; // latest host/port wins
+    _nameKey[e.name] = k;
     _emit();
   }
 
   void _onLost(String name) {
-    _entries.removeWhere((_, e) => e.name == name);
+    final k = _nameKey.remove(name);
+    if (k != null) _entries.remove(k);
     _emit();
   }
 
@@ -199,8 +228,9 @@ class DiscoveryService {
       Set<String> ids;
       try {
         ids = {for (final m in await _paired.all()) m.id};
-      } on FormatException {
+      } catch (e) {
         ids = {};
+        if (!_errs.isClosed) _errs.add(e);
       }
       if (_out.isClosed) return;
       _out.add([
@@ -218,6 +248,14 @@ class DiscoveryService {
   static MacEndpoint? parseManual(String input) {
     final s = input.trim();
     if (s.isEmpty) return null;
+    try {
+      return _parse(s);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static MacEndpoint? _parse(String s) {
     String hostPort = s;
     String? id;
     if (s.startsWith('remodeck://')) {
