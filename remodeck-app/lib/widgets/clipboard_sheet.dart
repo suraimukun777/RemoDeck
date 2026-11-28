@@ -21,29 +21,24 @@ class ClipboardSheet extends StatefulWidget {
 }
 
 class _ClipboardSheetState extends State<ClipboardSheet> {
-  String _localClipboard = '';
+  /// What was last sent (null: nothing sent yet). The clipboard is read only
+  /// when the user taps send, so iOS shows its paste notice only then.
+  String? _sent;
+  bool _sentEmpty = false;
 
   RemoDeckColors get _c => RemoDeckColors.of(context);
   AppLocalizations get _l => AppLocalizations.of(context);
 
-  @override
-  void initState() {
-    super.initState();
-    _readLocalClipboard();
-  }
-
-  Future<void> _readLocalClipboard() async {
+  Future<void> _sendToPC() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
-    if (mounted) {
-      setState(() {
-        _localClipboard = data?.text ?? '';
-      });
-    }
-  }
-
-  void _sendToPC() {
-    if (_localClipboard.isEmpty) return;
-    widget.onMessage(RemoDeckMessage.clipboardSync(_localClipboard));
+    final text = data?.text ?? '';
+    if (!mounted) return;
+    setState(() {
+      _sentEmpty = text.isEmpty;
+      _sent = text.isEmpty ? null : text;
+    });
+    if (text.isEmpty) return;
+    widget.onMessage(RemoDeckMessage.clipboardSync(text));
   }
 
   Future<void> _copyToPhone() async {
@@ -71,14 +66,12 @@ class _ClipboardSheetState extends State<ClipboardSheet> {
           _buildCard(
             title: _l.phoneToMac,
             icon: Icons.phone_android,
-            content: _localClipboard.isEmpty
-                ? _l.clipboardEmpty
-                : _localClipboard,
-            isPlaceholder: _localClipboard.isEmpty,
+            content: _sent ??
+                (_sentEmpty ? _l.clipboardEmpty : _l.clipboardSendHint),
+            isPlaceholder: _sent == null,
             buttonLabel: _l.sendToMac,
             buttonIcon: Icons.upload,
             onButton: _sendToPC,
-            onRefresh: _readLocalClipboard,
           ),
           const SizedBox(height: 16),
           _buildCard(
@@ -106,7 +99,6 @@ class _ClipboardSheetState extends State<ClipboardSheet> {
     required String buttonLabel,
     required IconData buttonIcon,
     required VoidCallback onButton,
-    VoidCallback? onRefresh,
   }) {
     return Container(
       width: double.infinity,
@@ -136,13 +128,6 @@ class _ClipboardSheetState extends State<ClipboardSheet> {
                 ),
               ),
               ),
-              if (onRefresh != null)
-                IconButton(
-                  icon: Icon(Icons.refresh, color: _c.textMuted, size: 20),
-                  onPressed: onRefresh,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                ),
             ],
           ),
           const SizedBox(height: 12),
