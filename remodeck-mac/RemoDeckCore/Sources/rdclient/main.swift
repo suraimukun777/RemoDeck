@@ -4,6 +4,7 @@
 //   rdclient move <host:port> <dx> <dy>          [--takeover]
 //   rdclient type <host:port> <text>             [--takeover]
 //   rdclient key  <host:port> <key> [<key>...]   [--takeover]   (one key → key_press, several → key_combo)
+//   rdclient media <host:port> <action>          [--takeover]   (play_pause, next, previous, volume_up, volume_down, mute)
 //
 // State (own static key + pinned Macs) lives in ~/.rdclient.json.
 import Foundation
@@ -270,6 +271,7 @@ func usage() -> Never {
       rdclient move <host:port> <dx> <dy> [--takeover]
       rdclient type <host:port> <text> [--takeover]
       rdclient key  <host:port> <key> [<key>...] [--takeover]
+      rdclient media <host:port> <play_pause|next|previous|volume_up|volume_down|mute> [--takeover]
 
     """.utf8))
     exit(2)
@@ -301,6 +303,9 @@ do {
         let keys = Array(args.dropFirst(2))
         guard !keys.isEmpty else { usage() }
         try control(addr, keys.count == 1 ? .keyPress(keys[0]) : .keyCombo(keys), takeover: takeover)
+    case "media":
+        guard args.count == 3, let action = MediaAction(rawValue: args[2]) else { usage() }
+        try control(addr, .media(action), takeover: takeover)
     default:
         usage()
     }

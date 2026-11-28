@@ -18,8 +18,11 @@ struct RemoDeckApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
     private var server: WebSocketServer?
+    private let permission = PermissionMonitor(check: AccessibilityPermission.isGranted)
+    private var permissionTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        startPermissionMonitor()
         guard model.trustLoaded else { return }   // status already .failed
         let identity: Curve25519.KeyAgreement.PrivateKey
         do {
@@ -31,13 +34,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let macName = Host.current().localizedName ?? "Mac"
         let trust = model.trust
         let arbiter = Arbiter()
+        let permission = self.permission
         let server = WebSocketServer(
             model: model,
             makeSession: {
-                // TODO(Task 8): permissionGranted = Accessibility check once the real injector exists.
-                Session(macName: macName, identity: identity, trust: trust, arbiter: arbiter)
+                // Read on the server queue: the monitor's lock-protected flag, never AppModel.
+                Session(macName: macName, identity: identity, trust: trust, arbiter: arbiter,
+                        permissionGranted: { permission.isGranted })
             },
-            injector: LoggingInjector(),
+            injector: CGEventInjector(),
             approval: makeApprovalPresenter(),
             macId: Handshake.macId(staticPublicKey: identity.publicKey),
             serviceName: macName)
@@ -45,7 +50,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         server.start()
     }
 
-    func applicationWillTerminate(_ notification: Notification) { server?.stop() }
+    func applicationWillTerminate(_ notification: Notification) {
+        permissionTimer?.invalidate()
+        server?.stop()
+    }
+
+    /// Accessibility can be granted or revoked in System Settings at any time; poll it.
+    private func startPermissionMonitor() {
+        let model = self.model
+        model.accessibilityGranted = permission.isGranted
+        permission.onChange = { granted in
+            NSLog("RemoDeck: accessibility permission %@", granted ? "granted" : "missing")
+            MainActor.assumeIsolated { model.accessibilityGranted = granted }   // poll() runs on main
+        }
+        let monitor = permission
+        permissionTimer = Timer.scheduledTimer(withTimeInterval: monitor.interval, repeats: true) { _ in
+            monitor.poll()
+        }
+    }
 }
 
 struct MenuContent: View {
@@ -54,6 +76,13 @@ struct MenuContent: View {
     var body: some View {
         Text(statusText)
         if let device = model.connectedDevice { Text("接続中: \(device)") }
+        if model.accessibilityGranted {
+            Text("アクセシビリティ: 許可済み")
+        } else {
+            Text("⚠︎ アクセシビリティ: 未許可（操作できません）")
+            Button("アクセシビリティを許可…") { AccessibilityPermission.prompt() }
+            Button("システム設定を開く") { AccessibilityPermission.openSettings() }
+        }
         if let alert = model.alert {
             Text("⚠︎ \(alert)")
             Button("閉じる") { model.alert = nil }

@@ -1,12 +1,13 @@
 import Foundation
 import RemoDeckCore
 
-/// Executes translated input on the Mac. The real CGEvent implementation arrives in Task 8.
+/// Executes translated input on the Mac (`CGEventInjector` in the app).
 protocol InputInjector {
     func perform(_ commands: [InputCommand])
 }
 
-/// Placeholder injector. Logs only the command kind (and text length) in DEBUG builds:
+#if DEBUG
+/// Diagnostics-only injector (DEBUG builds). Logs only the command kind (and text length) in DEBUG builds:
 /// typed text may be a password, so payloads are never logged.
 struct LoggingInjector: InputInjector {
     func perform(_ commands: [InputCommand]) {
@@ -25,3 +26,4 @@ struct LoggingInjector: InputInjector {
         }
     }
 }
+#endif
