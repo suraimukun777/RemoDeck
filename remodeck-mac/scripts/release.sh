@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Build, sign (Developer ID), notarize and staple RemoDeck for Mac as a DMG.
 # Usage: scripts/release.sh <version> [build-number]
+# Resume after a notary timeout (keeps the existing build):
+#   NOTARY_APP_ID=<submission-id> scripts/release.sh <version>
 # Output: <repo>/dist/RemoDeck-<version>.dmg
 set -euo pipefail
 
@@ -25,14 +27,32 @@ read -r KEY_ID ISSUER KEY_PATH < <(python3 -c '
 import json, os, sys
 c = json.load(open(sys.argv[1]))
 print(c["key_id"], c["issuer_id"], os.path.expanduser(c["private_key_path"]))' "$CONFIG")
+NOTARY=(--key "$KEY_PATH" --key-id "$KEY_ID" --issuer "$ISSUER")
+# First submissions for a new Developer ID can take hours; wait up to 12h.
+wait_accepted() {
+  local log="$BUILD/notary-$2.log"
+  xcrun notarytool wait "$1" "${NOTARY[@]}" --timeout 12h | tee "$log"
+  grep -q "status: Accepted" "$log" || {
+    echo "error: notarization of $2 not accepted (id $1)" >&2
+    xcrun notarytool log "$1" "${NOTARY[@]}" >&2 || true
+    exit 1
+  }
+}
 notarize() {
-  xcrun notarytool submit "$1" --key "$KEY_PATH" --key-id "$KEY_ID" --issuer "$ISSUER" --wait --timeout 30m \
-    | tee "$BUILD/notary-$(basename "$1").log"
-  grep -q "status: Accepted" "$BUILD/notary-$(basename "$1").log" || { echo "error: notarization failed for $1" >&2; exit 1; }
+  local id
+  id=$(xcrun notarytool submit "$1" "${NOTARY[@]}" --output-format json | python3 -c 'import json,sys;print(json.load(sys.stdin)["id"])')
+  echo "notary submission for $(basename "$1"): $id"
+  wait_accepted "$id" "$(basename "$1")"
 }
 
-rm -rf "$BUILD" && mkdir -p "$BUILD" "$DIST"
 cd "$HERE"
+APP="$BUILD/export/RemoDeck.app"
+if [[ -n "${NOTARY_APP_ID:-}" ]]; then
+  [[ -d "$APP" ]] || { echo "error: no previous build at $APP" >&2; exit 1; }
+  echo "==> Resume: waiting for app notarization $NOTARY_APP_ID"
+  wait_accepted "$NOTARY_APP_ID" RemoDeck.zip
+else
+rm -rf "$BUILD" && mkdir -p "$BUILD" "$DIST"
 xcodegen generate --quiet
 
 echo "==> Archive (universal)"
@@ -44,17 +64,18 @@ xcodebuild archive -project RemoDeck.xcodeproj -scheme RemoDeck -configuration R
 echo "==> Export (Developer ID)"
 xcodebuild -exportArchive -archivePath "$BUILD/RemoDeck.xcarchive" \
   -exportOptionsPlist "$HERE/scripts/ExportOptions.plist" -exportPath "$BUILD/export" -quiet
-APP="$BUILD/export/RemoDeck.app"
 codesign --verify --deep --strict --verbose=2 "$APP"
 
 echo "==> Notarize app"
 ditto -c -k --keepParent "$APP" "$BUILD/RemoDeck.zip"
 notarize "$BUILD/RemoDeck.zip"
+fi
 xcrun stapler staple "$APP"
 
+mkdir -p "$DIST"
 echo "==> DMG"
 STAGE="$BUILD/dmg"
-mkdir -p "$STAGE" && cp -R "$APP" "$STAGE/" && ln -s /Applications "$STAGE/Applications"
+rm -rf "$STAGE" && mkdir -p "$STAGE" && cp -R "$APP" "$STAGE/" && ln -s /Applications "$STAGE/Applications"
 rm -f "$DMG"
 hdiutil create -volname RemoDeck -srcfolder "$STAGE" -format UDZO -ov "$DMG" >/dev/null
 codesign --sign "$IDENTITY" --timestamp "$DMG"
