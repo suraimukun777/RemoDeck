@@ -262,6 +262,24 @@ void main() {
     expect(session.pairedAt!.host, '192.168.1.5');
   });
 
+  testWidgets('manual sheet submits once even if triggered twice', (t) async {
+    // Same path as two QR detections arriving before the sheet closes.
+    await pumpFlow(t);
+    await t.tap(find.text(ja.manualConnect));
+    await settle(t);
+    await t.enterText(find.byType(TextField), '192.168.1.5:8765');
+    final button = t.widget<FilledButton>(
+      find.ancestor(of: find.text(ja.connect), matching: find.byType(FilledButton)),
+    );
+    button.onPressed!();
+    button.onPressed!();
+    await settle(t);
+    expect(session.calls, ['pair']);
+    expect(t.takeException(), isNull);
+    // The second pop must not have removed the screen under the sheet.
+    expect(find.byType(ConnectFlow), findsOneWidget);
+  });
+
   testWidgets('busy shows takeover dialog; confirm calls takeover()', (
     t,
   ) async {

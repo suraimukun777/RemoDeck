@@ -334,12 +334,19 @@ class _ManualSheetState extends State<_ManualSheet> {
     super.dispose();
   }
 
+  /// Set once a valid address was submitted: the scanner keeps reporting the
+  /// same QR code until the sheet is gone, and a second pop would close the
+  /// screen underneath.
+  bool _done = false;
+
   void _submit(String text) {
+    if (_done) return;
     final at = DiscoveryService.parseManual(text);
     if (at == null) {
       setState(() => _invalid = true);
       return;
     }
+    _done = true;
     Navigator.of(context).pop(at);
   }
 
