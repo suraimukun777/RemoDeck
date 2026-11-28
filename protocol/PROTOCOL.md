@@ -18,23 +18,30 @@
   ── WebSocket 接続 (ws://<host>:<port>/) ───────────────────────────────────▶
 
   ① テキストフレーム（平文 JSON）
-     hello {v, mode, name, s=s_i.pub, e=e_i.pub}  ─────────────────────────▶
-                                                     v 検査・鍵検査、e_m 生成
+     hello {v, mode, name, commit=SHA-256(s_i.pub||e_i.pub)}  ─────────────▶
+                                                     v 検査、e_m 生成
   ② テキストフレーム（平文 JSON）
   ◀─────────────────────────  hello_ack {v, name, os, id, s=s_m.pub, e=e_m.pub}
+     検査・ピン留め照合
+  ③ テキストフレーム（平文 JSON）
+     reveal {s=s_i.pub, e=e_i.pub}  ──────────────────────────────────────▶
+                                                     commit 照合
 
-  両者: ikm = ee || es || se、th = SHA-256(hello || hello_ack)
+  両者: ikm = ee || es || se、th = SHA-256(hello || hello_ack || reveal)
         k_i2r, k_r2i, SAS を導出（§4）
 
-  ③ 以降はすべてバイナリフレーム（暗号化）
-  ◀─────────────  最初の暗号化メッセージ: connected / pair_result / busy / error
+  ④ 以降はすべてバイナリフレーム（暗号化）
+     confirm (iPhone→Mac counter 0) ──────────────────────────────────────▶
+                                                     復号できて初めて「接続要求」として扱う
+  ◀─────────────  Mac の最初のメッセージ: connected / pair_result / busy / error
   ─────────────▶  制御メッセージ（mouse_move など）
   ◀─────────────  pong / clipboard_sync / error
 ```
 
-- ハンドシェイクは2通（①②）だけ。どちらも平文の JSON テキストフレーム。
-- ③以降、WebSocket のテキストフレームは使わない。受け取ったら §7 の `protocol_error` として切断する。
-- 認証は「相手の長期秘密鍵を持っていなければ正しい鍵を導出できない」ことによる暗黙的な認証（Noise の `ee, es, se` 相当）。初回は SAS（6桁の確認コード）を人間が目で照合することで長期公開鍵を相互に信頼する。
+- ハンドシェイクは平文 JSON のテキストフレーム3通（①②③）。
+- ④以降、WebSocket のテキストフレームは使わない。受け取ったら即切断する（§7）。
+- 認証は「相手の長期秘密鍵を持っていなければ正しい鍵を導出できない」ことによる暗黙的な認証（Noise の `ee, es, se` 相当）に、iPhone の `confirm` による鍵確認を加えたもの。初回は SAS（6桁の確認コード）を人間が目で照合することで長期公開鍵を相互に信頼する。
+- iPhone は①で自分の鍵を**ハッシュで約束（コミット）**し、Mac の鍵を見た後の③で中身を明かす。これにより中間者が SAS を総当たりで一致させることを防ぐ（§4.6）。
 
 ---
 
@@ -45,7 +52,7 @@
 | プロトコル | WebSocket（RFC 6455）、`ws://`（TLS なし。暗号化は本書の層で行う） |
 | パス | `/` |
 | 既定ポート | 8765（使用中なら Mac はシステム任せのポート。Bonjour / QR で通知） |
-| ハンドシェイク | 平文 JSON の**テキストフレーム**2通 |
+| ハンドシェイク | 平文 JSON の**テキストフレーム**3通 |
 | ハンドシェイク後 | すべて**バイナリフレーム** |
 | 1フレームの最大長 | ハンドシェイクのテキストフレーム: 4096 バイト。バイナリフレーム: **65536 バイト（64KiB）**（WebSocket ペイロード全体、counter と tag を含む） |
 | 生存確認 | WebSocket の ping/pong 制御フレーム（任意の間隔）、またはアプリ層の `ping`/`pong`（§6） |
@@ -74,14 +81,14 @@
 | `e_m` | X25519 鍵ペア | 1接続限り | メモリのみ |
 
 - 公開鍵は RFC 7748 の32バイト生表現（u 座標、little-endian）。CryptoKit では `Curve25519.KeyAgreement.PublicKey.rawRepresentation`、Dart `cryptography` では `SimplePublicKey.bytes`。
-- 使い捨て鍵は接続ごとに MUST 新しく生成し、MUST 再利用しない。鍵導出（§4）が済んだら秘密鍵を破棄する。
+- 使い捨て鍵は接続ごとに MUST 新しく生成し、MUST 再利用しない。iPhone は `e_i` を `hello` を送る前に、Mac は `e_m` を `hello_ack` を送る前に生成する。鍵導出（§4.5）が済んだら秘密鍵を破棄する。
 - 秘密鍵は32バイトの乱数。CryptoKit / `cryptography` の生成関数をそのまま使う（独自のクランプ処理は書かない。両ライブラリが内部で行う）。
 
 ### 3.2 base64
 
-JSON に入るバイナリはすべて **標準 base64（RFC 4648 §4、アルファベット `A–Z a–z 0–9 + /`、`=` パディングあり、改行なし）**。URL-safe 版は使わない。32バイトの公開鍵は常に44文字で末尾が `=` 1個になる。
+JSON に入るバイナリはすべて **標準 base64（RFC 4648 §4、アルファベット `A–Z a–z 0–9 + /`、`=` パディングあり、改行なし）**。URL-safe 版は使わない。32バイトの値は常に44文字で末尾が `=` 1個になる。
 
-受信側は、base64 として不正な値・デコード後が32バイトでない値を MUST 拒否する（§7 `protocol_error`）。
+受信側は、base64 として不正な値・デコード後が32バイトでない値を MUST 拒否する。さらに、デコードしたバイト列を再エンコードした結果が受け取った文字列と一致しない値（未使用ビットが0でない等の非正規形）も MUST 拒否する。
 
 ### 3.3 Mac の識別子 `macId`
 
@@ -100,7 +107,7 @@ macId = hex( SHA-256( s_m.pub )[0..8] )      // 先頭8バイト → 小文字16
 ### 4.1 ① `hello`（iPhone → Mac、平文テキストフレーム）
 
 ```json
-{"type":"hello","v":1,"mode":"pair","name":"iPhone 15 Pro","s":"<s_i.pub base64>","e":"<e_i.pub base64>"}
+{"type":"hello","v":1,"mode":"pair","name":"iPhone 15 Pro","commit":"<base64(SHA-256(s_i.pub || e_i.pub))>"}
 ```
 
 | フィールド | 型 | 内容 |
@@ -109,11 +116,10 @@ macId = hex( SHA-256( s_m.pub )[0..8] )      // 先頭8バイト → 小文字16
 | `v` | integer | プロトコルバージョン。本書は `1` |
 | `mode` | string | `"pair"`（初回ペアリング、Mac に許可ダイアログを出す）または `"resume"`（許可済みとして再接続） |
 | `name` | string | iPhone の表示名（1〜64文字、Mac の許可ダイアログ・メニューに出る） |
-| `s` | string | `s_i` の公開鍵（base64） |
-| `e` | string | `e_i` の公開鍵（base64） |
+| `commit` | string | `SHA-256(s_i.pub || e_i.pub)`（32+32=64バイトの入力、32バイトの出力）の base64 |
 
-- iPhone は WebSocket 接続後 MUST 最初にこれを送る。
-- JSON のキーの順序・空白は自由。ただし `th`（§4.4）は**実際に送受信したテキストフレームのペイロードのバイト列そのもの**で計算するので、送信側は送ったバイト列を、受信側は受け取ったバイト列を（再シリアライズせずに）保持する。
+- iPhone は WebSocket 接続後 MUST 最初にこれを送る。この時点で `e_i` は生成済み・固定であり、以後変えてはならない。
+- JSON のキーの順序・空白は自由。ただし `th`（§4.5）は**実際に送受信したテキストフレームのペイロードのバイト列そのもの**で計算するので、送信側は送ったバイト列を、受信側は受け取ったバイト列を（再シリアライズせずに）保持する。
 - 未知のフィールドは無視する。
 
 ### 4.2 ② `hello_ack`（Mac → iPhone、平文テキストフレーム）
@@ -132,29 +138,63 @@ macId = hex( SHA-256( s_m.pub )[0..8] )      // 先頭8バイト → 小文字16
 | `s` | string | `s_m` の公開鍵（base64） |
 | `e` | string | `e_m` の公開鍵（base64） |
 
-### 4.3 Mac が `hello` を受けたときの検査（この順）
+Mac が `hello` を受けたときの検査（この順）:
 
 1. テキストフレームでない、JSON として不正、`type != "hello"`、必須フィールド欠落・型違い → 平文 `{"type":"error","code":"protocol_error"}` を送って切断。
 2. `v != 1` → 平文 `{"type":"error","code":"version_mismatch","min":1}` を送って切断（`min` はこの Mac が受け付ける最小のバージョン）。
-3. `mode` が `pair` / `resume` 以外、`s`・`e` が §3.2 に反する、`name` が 1〜64 文字でない → `protocol_error`。
-4. `e_m` を生成し、§4.4 の DH を計算。3つの DH 結果のいずれかが32バイトすべて `0x00` なら → `protocol_error`（小位数点による攻撃の防止）。
-5. `hello_ack` を送る。
+3. `mode` が `pair` / `resume` 以外、`commit` が §3.2 に反する（32バイトでない等）、`name` が 1〜64 文字でない → `protocol_error`。
+4. `e_m` を生成し、`hello_ack` を送る。
 
-iPhone は `hello_ack` を受けたら次を検査し、違反なら何も送らずに切断する:
+この段階では Mac は許可ダイアログを出さず、操作枠にも触れず、画面上の表示も変えない。
+
+### 4.3 ③ `reveal`（iPhone → Mac、平文テキストフレーム）
+
+```json
+{"type":"reveal","s":"<s_i.pub base64>","e":"<e_i.pub base64>"}
+```
+
+**`reveal` のペイロードは MUST 次の正規形と1バイトも違わないこと**（キー順 `type, s, e`、空白なし、他のフィールドなし、base64 は §3.2 の正規形）:
+
+```
+{"type":"reveal","s":"<44文字>","e":"<44文字>"}          // 常に 119 バイト
+```
+
+iPhone が `hello_ack` を受けたときの検査（違反なら何も送らずに切断）:
 
 - JSON として正しく `type == "hello_ack"`、`v == 1`、`s`・`e` が §3.2 に合う。
 - `id == hex(SHA-256(s)[0..8])`。
 - `resume` の場合: `s` が、その Mac について保存済みの公開鍵と**バイト単位で一致**すること。違えば「Mac の識別情報が変わりました」として失敗（`macIdentityChanged`）。自動再接続はしない。
 - （SHOULD）接続先を Bonjour の TXT または QR の `id` で選んだ場合、`hello_ack.id` がそれと一致すること。
-- DH 結果のいずれかが全ゼロなら切断。
+- §4.5 の DH 結果のいずれかが32バイトすべて `0x00` なら切断。
+
+検査に通れば `reveal` を送り、§4.5 で鍵を導出し、続けて暗号化フレームで `confirm`（§4.4）を送る。`pair` なら SAS を表示する。
 
 `hello_ack` の代わりに平文の `{"type":"error",...}` が来た場合は §7 に従う。
 
-### 4.4 鍵導出
+Mac が `reveal` を受けたときの検査（この順）。**いずれかに違反したら何も送らずに切断する**:
+
+1. テキストフレームであり、ペイロードが上記の正規形にバイト単位で一致する（`s`・`e` を §3.2 でデコードし、正規形を組み立て直して比較するのが簡単）。
+2. `SHA-256(s || e)`（デコード後の生バイト）が `hello.commit` のデコード結果と一致する。
+3. §4.5 の DH を計算し、3つの結果のいずれも全ゼロでない（小位数点による攻撃の防止）。
+
+通れば §4.5 で鍵と SAS を導出し、`confirm` を待つ。
+
+### 4.4 ④ `confirm`（iPhone → Mac、最初の暗号化フレーム）
+
+```json
+{"type":"confirm"}
+```
+
+- iPhone は `reveal` の直後に、`k_i2r`・counter `0` の暗号化フレーム（§5）でこれを送る。iPhone→Mac 方向の最初のフレームは常に `confirm`。
+- Mac は `reveal` の後に受け取った最初のフレームがバイナリフレームで、counter が `0` で、`k_i2r` で復号でき、平文が `type == "confirm"` の JSON であることを MUST 確かめる。違えば何も送らずに切断する。
+- **Mac は `confirm` を復号できるまで、目に見えることを何もしない**: `connected` を送らない、許可ダイアログを出さない、操作枠を確保しない、メニューの表示を変えない、拒否回数・ペアリング要求数を数えない。
+- `confirm` を正しく作れるのは `s_i`・`e_i` の秘密鍵を持つ相手だけなので、これが iPhone 側の鍵確認になる。
+
+### 4.5 鍵導出
 
 DH は X25519（RFC 7748）。各結果は32バイト。
 
-**iPhone から見た計算:**
+**iPhone から見た計算（`hello_ack` 受信後）:**
 
 ```
 ee = X25519(e_i.priv, e_m.pub)
@@ -162,7 +202,7 @@ es = X25519(e_i.priv, s_m.pub)
 se = X25519(s_i.priv, e_m.pub)
 ```
 
-**Mac から見た計算（同じ値になる）:**
+**Mac から見た計算（`reveal` 受信後。同じ値になる）:**
 
 ```
 ee = X25519(e_m.priv, e_i.pub)
@@ -175,8 +215,8 @@ se = X25519(e_m.priv, s_i.pub)
 ```
 ikm  = ee || es || se                                   // 96 バイト
 salt = UTF-8("RemoDeck/v1")                             // 11 バイト: 52 65 6d 6f 44 65 63 6b 2f 76 31
-th   = SHA-256( hello_bytes || hello_ack_bytes )        // 32 バイト
-          // hello_bytes / hello_ack_bytes は①②のテキストフレームのペイロード（UTF-8）そのもの
+th   = SHA-256( hello_bytes || hello_ack_bytes || reveal_bytes )      // 32 バイト
+          // 各 *_bytes は ①②③ のテキストフレームのペイロード（UTF-8）そのもの
 
 okm   = HKDF-SHA256(ikm, salt, info = UTF-8("keys") || th, L = 64)   // info は 4+32 = 36 バイト
 k_i2r = okm[0..32]      // iPhone → Mac 方向の鍵
@@ -189,19 +229,37 @@ sas     = 10進6桁ゼロ埋め( uint32_big_endian(sas_raw) mod 1_000_000 )
 - HKDF は RFC 5869（Extract → Expand）。`salt` は Extract の salt、`info` は Expand の info。
 - CryptoKit: `HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: ikm), salt: salt, info: info, outputByteCount: n)`。
 - Dart: `Hkdf(hmac: Hmac.sha256(), outputLength: n).deriveKey(secretKey: SecretKey(ikm), nonce: salt, info: info)`（`cryptography` では salt を `nonce` 引数で渡す）。
-- `sas` は文字列。表示時は `482 913` のように3桁ずつ区切ってよいが、値としては6文字の数字列。
-- 鍵導出後、`e_i.priv` / `e_m.priv` と `ee`・`es`・`se`・`ikm` は MUST 破棄する（Mac は `pair` の許可待ちの間 `sas` 文字列だけ保持してよい）。
+- `sas` は文字列。表示時は `783 385` のように3桁ずつ区切ってよいが、値としては6文字の数字列。
+- 鍵導出後、`e_i.priv` / `e_m.priv` と `ee`・`es`・`se`・`ikm` は MUST 破棄する（`pair` の許可待ちの間は `sas` 文字列だけ保持してよい）。
 
-### 4.5 暗号化後の最初のメッセージ（Mac が決める）
+### 4.6 コミットメントが SAS の総当たりを防ぐ理由
 
-`hello_ack` 送信後、Mac は §5 の暗号化フレームで**最初のメッセージ**を送る。
+SAS は6桁（100万通り）しかない。もし一方が**相手の使い捨て鍵を見た後で**自分の使い捨て鍵を選べるなら、中間者は鍵を作り直しながら SAS を計算し、両側の SAS が一致する鍵を約100万回の試行（今のコンピュータで数秒）で見つけられてしまう。
+
+本プロトコルでは、各側が相手の使い捨て鍵を知る**前に**自分の使い捨て鍵を確定させる:
+
+- iPhone は `hello` で `commit = SHA-256(s_i.pub || e_i.pub)` を送り、`e_i` を確定させる。Mac の `e_m` を見るのは `hello_ack` を受けた後だが、そのとき `e_i` はもう変えられない（変えれば `commit` と合わず Mac が切断する）。
+- Mac は `hello_ack` で `e_m` を送るが、その時点で見ているのは `commit`（ハッシュ）だけで `e_i` は知らない。
+
+中間者 A が iPhone と Mac の間に入る場合:
+
+- **iPhone 側の接続**（A が Mac のふりをする）: A は `hello_ack'` で自分の鍵を送らなければ iPhone の `reveal` を受け取れない。`hello_ack'` を送る時点で A は `commit` しか知らず、`e_i` に応じて鍵を選ぶことができない。
+- **Mac 側の接続**（A が iPhone のふりをする）: A は `hello'` の `commit'` で自分の鍵を確定させてからでないと `e_m` を見られない。`e_m` を見た後に A が選べるのは `reveal'` だけだが、鍵は `commit'` で固定され、`reveal'` のバイト列は正規形でなければ拒否されるので（§4.3）、`th` を変える自由も残らない。
+
+したがって中間者が両側で同じ SAS を出せる確率は1回の試行につき約 1/1,000,000 であり、試行するたびに Mac に許可ダイアログが出る（§4.7 の回数制限もかかる）。
+
+> 注意: `reveal` の正規形の検査を省くと、中間者は `reveal'` に空白や未知フィールドを加えて `th` を変え、SAS を総当たりできてしまう。Mac は MUST バイト単位で照合すること。
+
+### 4.7 Mac の最初の暗号化メッセージ
+
+`confirm` を正しく受け取った後で、Mac は §5 の暗号化フレームで**最初のメッセージ**（Mac→iPhone counter `0`）を送る。
 
 | 条件 | Mac が送るもの | その後 |
 |---|---|---|
 | `resume`、`s_i` が許可済み、操作枠が空き | `connected` | 接続中（ACTIVE） |
-| `resume`、`s_i` が許可済み、他の端末が使用中 | `busy` | `takeover` 待ち（§4.6） |
+| `resume`、`s_i` が許可済み、他の端末が使用中 | `busy` | `takeover` 待ち（§4.8） |
 | `resume`、`s_i` を知らない（未許可・取り消し済み） | `{"type":"error","code":"not_paired"}` | 切断 |
-| `pair`、レート制限中、または別のペアリング許可待ちがある | `pair_result`（`approved:false`, `reason:"rate_limited"`） | 切断 |
+| `pair`、回数制限に該当（下記） | `pair_result`（`approved:false`, `reason:"rate_limited"`） | 切断 |
 | `pair`、上記以外 | （許可ダイアログを表示。最長60秒）→ `pair_result` | 下表 |
 
 `pair` のダイアログの結果:
@@ -209,23 +267,27 @@ sas     = 10進6桁ゼロ埋め( uint32_big_endian(sas_raw) mod 1_000_000 )
 | 結果 | Mac が送るもの | その後 |
 |---|---|---|
 | 「許可」 | `pair_result`（`approved:true`, `reason:null`）、続けて `connected`（枠が空き）または `busy`（使用中） | `s_i` を許可済み端末として `name` と共に保存 |
-| 「拒否」 | `pair_result`（`approved:false`, `reason:"denied"`） | 切断。拒否回数を記録 |
+| 「拒否」 | `pair_result`（`approved:false`, `reason:"denied"`） | 切断。その `s_i` の拒否回数を記録 |
 | 60秒経過 | `pair_result`（`approved:false`, `reason:"timeout"`） | ダイアログを閉じて切断 |
 | 待機中に iPhone が切断 | （送らない） | ダイアログを閉じる |
 
 - `pair` では Mac は、その `s_i` が既に許可済みであっても MUST ダイアログを出す。
-- ダイアログには `hello.name` と `sas` を表示する。iPhone も `hello_ack` 受信後すぐ同じ `sas` を表示し「Mac で許可してください」と案内する。ユーザーは両画面の数字が一致することを確かめてから Mac で「許可」を押す。
-- レート制限: 同じ `s_i` が60秒以内に3回「拒否」されたら、以後60秒はその `s_i` の `pair` を即 `rate_limited` で断る。許可待ちのダイアログは Mac 全体で同時に1つまで。
+- ダイアログには `hello.name` と `sas` を表示する。iPhone も `confirm` 送信後すぐ同じ `sas` を表示し「Mac で許可してください」と案内する。ユーザーは両画面の数字が一致することを確かめてから Mac で「許可」を押す。
+- **回数制限**（`confirm` を受けた `pair` 要求だけを数える。次のどれかに該当すれば `rate_limited`）:
+  1. **鍵ごと**: 同じ `s_i` が60秒以内に3回「拒否」されたら、以後60秒はその `s_i` の `pair` を断る。
+  2. **全体**: 直近60秒間に受け付けた `pair` 要求（鍵を問わず、断ったものも含む）が既に10件ある。
+  3. **同時1件**: 別の `pair` の許可ダイアログが表示中。
 - iPhone は `pair_result(approved:true)` を受けた時点で `s_m.pub`、`macId`、`hello_ack.name` を許可済み Mac として保存する。
 - `resume` で許可済みのとき、Mac は保存済み端末名を `hello.name` で更新してよい。
 
-### 4.6 使用中（busy）と交代（takeover）
+### 4.8 使用中（busy）と交代（takeover）
 
 操作できる iPhone は Mac 1台につき同時に1台。
 
 ```
  iPhone B                         Mac                          iPhone A（使用中）
-    │ ── hello / hello_ack ──────▶ │                                 │
+    │ ── hello / hello_ack / reveal ─▶ │                             │
+    │ ── confirm (暗号化) ───────────▶ │                             │
     │ ◀── {"type":"busy","holder":"iPhone A"} (暗号化)               │
     │   「iPhone A が使用中です。切り替えますか？」                    │
     │ ── {"type":"takeover"} (暗号化) ▶ │                              │
@@ -238,16 +300,18 @@ sas     = 10進6桁ゼロ埋め( uint32_big_endian(sas_raw) mod 1_000_000 )
 - `takeover` を受けた Mac は、使用中の端末に `taken_over` を送ってその接続を閉じ、新しい端末に `connected` を送る。
 - `taken_over` を受けた iPhone は自動再接続しない（「別の端末に切り替えられました」と表示）。
 
-### 4.7 タイムアウト一覧
+### 4.9 タイムアウト一覧
 
 | 誰が | 何を待つ | 上限 | 超えたら |
 |---|---|---|---|
-| Mac | WebSocket 接続後の `hello` | 10秒 | 切断 |
 | iPhone | WebSocket 接続の確立 | 5秒 | `unreachable` |
+| Mac | WebSocket 接続後の `hello` | 10秒 | 切断 |
 | iPhone | `hello` 送信後の `hello_ack` | 10秒 | 切断 |
-| iPhone | `resume`: `hello_ack` 後の最初の暗号化メッセージ | 10秒 | 切断 |
+| Mac | `hello_ack` 送信後の `reveal` | 10秒 | 切断 |
+| Mac | `reveal` 受信後の `confirm` | 10秒 | 切断 |
+| iPhone | `resume`: `confirm` 送信後の最初の暗号化メッセージ | 10秒 | 切断 |
 | Mac | `pair` の許可（ダイアログ） | **60秒** | `pair_result(false,"timeout")` |
-| iPhone | `pair`: `hello_ack` 後の `pair_result` | 70秒（60秒＋余裕） | `timeout` として失敗 |
+| iPhone | `pair`: `confirm` 送信後の `pair_result` | 70秒（60秒＋余裕） | `timeout` として失敗 |
 | Mac | `busy` 送信後の `takeover` | 60秒 | 切断 |
 
 ---
@@ -269,7 +333,7 @@ sas     = 10進6桁ゼロ埋め( uint32_big_endian(sas_raw) mod 1_000_000 )
 - 鍵: iPhone → Mac は `k_i2r`、Mac → iPhone は `k_r2i`。
 - nonce: `00 00 00 00 || counter(8バイト big-endian)`（12バイト）。
 - AAD: なし（空）。
-- 平文: 制御メッセージの JSON を UTF-8 にしたもの（§6）。
+- 平文: メッセージの JSON を UTF-8 にしたもの（§6）。
 - フレーム全長 `N = 8 + len(平文) + 16` は MUST 65536 以下。よって平文は最大 65512 バイト。送信側はこれを超えるメッセージを送ってはならない（`clipboard_sync` などは送らずに捨てる）。
 
 ライブラリ上の注意:
@@ -280,14 +344,16 @@ sas     = 10進6桁ゼロ埋め( uint32_big_endian(sas_raw) mod 1_000_000 )
 ### 5.2 counter の規則
 
 - 方向ごと・接続ごとに独立。両方向とも `0` から始まる。
-- 送信側は1フレーム送るごとに MUST 1 増やす。同じ鍵で同じ counter を2度使ってはならない。`2^64 − 1` に達したら送らずに切断する。
-- 受信側は、その方向で最後に受理したフレームの counter を覚えておき、**それより大きくない counter のフレームを MUST 拒否して切断**する（その方向の最初のフレームは任意の counter を受理する）。復号は counter の検査の後に行い、tag の検証に失敗したフレームも MUST 拒否して切断する。
+- 送信側は1フレーム送るごとに MUST ちょうど 1 増やす。同じ鍵で同じ counter を2度使ってはならない。`2^64 − 1` に達したら送らずに切断する。
+- 受信側は、その方向で次に受け取るべき counter（最初は `0`、受理するたびに +1）を覚えておき、**counter がそれと完全に一致しないフレームを MUST 拒否して切断**する（WebSocket は TCP 上で順序が保証されるので、正しい相手なら欠番・逆順は起きない）。
+- counter の検査の後に復号し、tag の検証に失敗したフレームも MUST 拒否して切断する。
 - 拒否したフレームの平文を使ってはならない。復号失敗・counter 違反のときは `error` を送らず、ただちに WebSocket を閉じる。
-- 8バイトより短いバイナリフレーム、`N < 24` のフレームも拒否して切断する。
+- 24 バイト（counter 8 + tag 16）より短いバイナリフレームも拒否して切断する。
 
-### 5.3 「最初のメッセージ」の counter
+### 5.3 counter の例
 
-例: `resume` で許可済み・空きの場合、Mac が送る `connected` は Mac→iPhone の counter `0`。iPhone の最初の制御メッセージは iPhone→Mac の counter `0`。`pair` の許可時は `pair_result` が counter `0`、続く `connected` が `1`。
+- iPhone→Mac: `confirm` が `0`。`busy` を受けて送る `takeover` が `1`。または `connected` 後の最初の制御メッセージが `1`。
+- Mac→iPhone: `resume` で許可済み・空きなら `connected` が `0`。`pair` の許可時は `pair_result` が `0`、続く `connected`（または `busy`）が `1`。
 
 ---
 
@@ -314,10 +380,14 @@ sas     = 10進6桁ゼロ埋め( uint32_big_endian(sas_raw) mod 1_000_000 )
 
 ### 6.2 iPhone → Mac
 
-`takeover` 以外は `connected` を受けた後（ACTIVE 状態）でだけ送れる。ACTIVE より前に `takeover` 以外を受けた Mac は `protocol_error` で切断する。
+- `confirm` は最初の暗号化フレームとしてだけ送る（§4.4）。それ以外の位置で受けた Mac は `protocol_error` で切断する。
+- `takeover` は `busy` を受けた後でだけ送れる。
+- それ以外は `connected` を受けた後（ACTIVE 状態）でだけ送れる。ACTIVE より前にそれらを受けた Mac は `protocol_error` で切断する。
 
 | type | フィールド | 意味 |
 |---|---|---|
+| `confirm` | なし | 鍵確認（§4.4） |
+| `takeover` | なし | `busy` 後の交代要求（§4.8） |
 | `mouse_move` | `dx`, `dy`: number | カーソルの相対移動（ポイント） |
 | `mouse_click` | `button` | クリック |
 | `mouse_double_click` | `button` | ダブルクリック |
@@ -330,7 +400,6 @@ sas     = 10進6桁ゼロ埋め( uint32_big_endian(sas_raw) mod 1_000_000 )
 | `media` | `action` | メディアキー |
 | `clipboard_sync` | `text`: string | iPhone のクリップボードを Mac に反映 |
 | `ping` | なし | Mac は `pong` を返す |
-| `takeover` | なし | `busy` 後の交代要求（§4.6） |
 
 - `button`: `"left"` \| `"right"` \| `"middle"`。
 - `media.action`: `"play_pause"` \| `"next"` \| `"previous"` \| `"volume_up"` \| `"volume_down"` \| `"mute"`。
@@ -367,12 +436,12 @@ sas     = 10進6桁ゼロ埋め( uint32_big_endian(sas_raw) mod 1_000_000 )
 | code | 平文/暗号化 | 送る側 | 意味 | iPhone の扱い |
 |---|---|---|---|---|
 | `version_mismatch` | 平文（`hello_ack` の代わり） | Mac | `hello.v` を扱えない。`min` は受け付ける最小バージョン | 「Mac アプリ（または iPhone アプリ）を更新してください」。再試行しない |
-| `protocol_error` | ハンドシェイク中は平文、以降は暗号化 | Mac | 形式違反 | 失敗として表示 |
-| `not_paired` | 暗号化（最初のメッセージ） | Mac | `resume` だが許可済みでない（取り消された） | 「この Mac での許可が取り消されました」。再試行しない、ペアリングからやり直せるようにする |
+| `protocol_error` | `hello` の検査では平文、`confirm` 後は暗号化 | Mac | 形式違反 | 失敗として表示 |
+| `not_paired` | 暗号化（Mac の最初のメッセージ） | Mac | `resume` だが許可済みでない（取り消された） | 「この Mac での許可が取り消されました」。再試行しない、ペアリングからやり直せるようにする |
 | `taken_over` | 暗号化 | Mac | 別の端末に交代された | 再試行しない |
 
 - `error` を送った側はその直後に WebSocket を閉じる。
-- 復号失敗・counter 違反・フレーム長超過・ハンドシェイク後のテキストフレームでは `error` を送らずに即切断する。
+- 次の場合は `error` を送らずに即切断する: `reveal` の検査失敗（正規形・commit 不一致・全ゼロ DH）、`confirm` の検査失敗、復号失敗、counter 違反、フレーム長超過、ハンドシェイク後のテキストフレーム、ハンドシェイク中の想定外のフレーム種別。
 - iPhone は検査に失敗したとき（§4.3）は何も送らずに切断する。
 - WebSocket の close code は参考情報（正常 1000、それ以外 1002/1008 等）で、受信側は理由の判断に使わない。
 
@@ -389,11 +458,21 @@ sas     = 10進6桁ゼロ埋め( uint32_big_endian(sas_raw) mod 1_000_000 )
           ┌─────────────┐  10秒 / 不正 / v違い
           │ WAIT_HELLO  │ ───────────────────────▶ CLOSED（平文 error）
           └─────────────┘
-                 │ hello 正常 → hello_ack 送信、鍵導出
+                 │ hello 正常 → e_m 生成、hello_ack 送信
+                 ▼
+          ┌─────────────┐  10秒 / 正規形違い / commit 不一致 / 全ゼロ DH
+          │ WAIT_REVEAL │ ───────────────────────▶ CLOSED（何も送らない）
+          └─────────────┘
+                 │ reveal 正常 → 鍵・SAS 導出
+                 ▼
+          ┌──────────────┐ 10秒 / counter≠0 / 復号失敗 / confirm 以外
+          │ WAIT_CONFIRM │ ──────────────────────▶ CLOSED（何も送らない）
+          └──────────────┘
+                 │ confirm 正常（ここまで画面表示・枠・回数カウントに一切触れない）
         ┌────────┴──────────────────────────────┐
         │ mode=resume                           │ mode=pair
         ▼                                       ▼
-  許可済み？ ──no──▶ error(not_paired) → CLOSED   レート制限/許可待ち中？ ──yes──▶ pair_result(false,rate_limited) → CLOSED
+  許可済み？ ──no──▶ error(not_paired) → CLOSED   回数制限に該当？ ──yes──▶ pair_result(false,rate_limited) → CLOSED
         │yes                                     │no
         │                                        ▼
         │                               ┌──────────────────┐  拒否 → pair_result(false,denied) → CLOSED
@@ -420,10 +499,11 @@ sas     = 10進6桁ゼロ埋め( uint32_big_endian(sas_raw) mod 1_000_000 )
 ### 8.2 iPhone
 
 ```
- CONNECTING ──WebSocket 確立──▶ hello 送信 ──▶ WAIT_HELLO_ACK
+ CONNECTING ──WebSocket 確立──▶ e_i 生成、hello(commit) 送信 ──▶ WAIT_HELLO_ACK
                                                   │ 平文 error(version_mismatch) → FAILED(versionMismatch)
                                                   │ 検査失敗 → FAILED（resume の鍵不一致は macIdentityChanged）
-                                                  ▼ hello_ack 正常、鍵導出
+                                                  ▼ hello_ack 正常
+                                    reveal 送信、鍵導出、confirm 送信（counter 0）
                        ┌──────── mode=resume ─────┴────── mode=pair ────────┐
                        ▼                                                     ▼
                  WAIT_FIRST（10秒）                               AWAIT_APPROVAL（SAS 表示、70秒）
@@ -457,20 +537,29 @@ sas     = 10進6桁ゼロ埋め( uint32_big_endian(sas_raw) mod 1_000_000 )
 | `s_m` | `33` × 32 | `7b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b14` |
 | `e_m` | `44` × 32 | `ff2ee45601ec1b67310c7790404585ae697331eee1c1f8cf2419731c1fff3e6b` |
 
-`macId = hex(SHA-256(s_m.pub)[0..8]) = 19bd195f8fa9ecb9`
+```
+commit = SHA-256(s_i.pub || e_i.pub) = a466717dbbb423bdb1ea50d0ab2fbe84adf1d00ced9d63a3a8f5f9012e2b9cdf
+macId  = hex(SHA-256(s_m.pub)[0..8]) = 19bd195f8fa9ecb9
+```
 
 ### 9.2 ハンドシェイクのテキスト（この正確なバイト列、空白なし）
 
-hello（161 バイト）:
+① hello（115 バイト）:
 
 ```
-{"type":"hello","v":1,"mode":"pair","name":"iPhone 15 Pro","s":"e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3PxM=","e":"D6poTtKIZ7l/Smot7l34zpdOdrcBjj8iocTPJnhXDyA="}
+{"type":"hello","v":1,"mode":"pair","name":"iPhone 15 Pro","commit":"pGZxfbu0I72x6lDQqy++hK3x0AztnWOjqPX5AS4rnN8="}
 ```
 
-hello_ack（186 バイト）:
+② hello_ack（186 バイト）:
 
 ```
 {"type":"hello_ack","v":1,"name":"MacBook Pro","os":"macos","id":"19bd195f8fa9ecb9","s":"ew1H2TQn+DERYHgcfHM/2J+IlwrvSQ2KoO4ZpMuKGxQ=","e":"/y7kVgHsG2cxDHeQQEWFrmlzMe7hwfjPJBlzHB//Pms="}
+```
+
+③ reveal（119 バイト、正規形）:
+
+```
+{"type":"reveal","s":"e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3PxM=","e":"D6poTtKIZ7l/Smot7l34zpdOdrcBjj8iocTPJnhXDyA="}
 ```
 
 ### 9.3 導出値
@@ -481,48 +570,52 @@ es    = 1fdc192faa0212a9aae7bb4f41b580227fd5ad3e5d777faae230dfe973f3e805
 se    = b21afd23cc289c5c693adc6d9c7198657e590320fa4dd7a0aaf606e441a2ea46
 ikm   = ee || es || se   (96 バイト)
 salt  = 52656d6f4465636b2f7631                      ("RemoDeck/v1")
-th    = ac9fde87fdb7531b94798be346f7665c3f15e1b4d2ba69758a7d162ab546497f
-k_i2r = b72ae42673fc5700dfc54d1eb56608b6051c2a2986920467c80b938c72763be6
-k_r2i = 8cca9158635474b4fb99e6480282a598256087e86d3dd676ed294acb6b8c006a
-sas_raw = 6b5c97b1  → uint32 = 1801230257 → mod 1000000 = 230257 → sas = "230257"
+th    = 7860a16d2fcf6af5c2e8e0ac3c4923af08f2cb0ef4bfe09971b47c219dc97c83
+k_i2r = df8da4d4dc4bba8327dffe9b1a18ae3f9cd3daa418cfb91068a4056acb299080
+k_r2i = b23241ba452008f64aca56733240f00321bbe20bea6f96e53df855f7d7b1f576
+sas_raw = 22f99a99  → uint32 = 586783385 → mod 1000000 = 783385 → sas = "783385"
 ```
 
 ### 9.4 フレーム
+
+④ iPhone → Mac、counter 0、鍵 `k_i2r`、平文 `{"type":"confirm"}`（18 バイト）→ フレーム 42 バイト:
+
+```
+nonce = 000000000000000000000000
+frame = 0000000000000000                                   ← counter
+        28b27d32d31844b215cea5a02973c9e740b1               ← ciphertext (18 B)
+        1d9a71e67ebe3652f71d2de5bbdb6a6a                   ← tag (16 B)
+```
 
 Mac → iPhone、counter 0、鍵 `k_r2i`、平文 `{"type":"pair_result","approved":true,"reason":null}`（52 バイト）→ フレーム 76 バイト:
 
 ```
 nonce = 000000000000000000000000
 frame = 0000000000000000                                   ← counter
-        9f9f20517e66c8ac0d739efc62fb8d1942127f100e383bfd    ← ciphertext (52 B)
-        845b4064f7c366d389f6628623ddd9163f7e3f881798afc4
-        5bc444e5
-        09bba383cd7548cb6ad2c2ca3c9b5ea2                    ← tag (16 B)
-```
-
-iPhone → Mac、counter 0、鍵 `k_i2r`、平文 `{"type":"ping"}`（15 バイト）→ フレーム 39 バイト:
-
-```
-frame = 0000000000000000 792e2ceb232b6a268d1cd794201d86 03370950106be74c9b410dff75929112
-        └ counter ─────┘ └ ciphertext (15 B) ─────────┘ └ tag (16 B) ────────────────────┘
+        70dcd3f87bc0cb57079c140a54eb86c654c96bfc13ab8586    ← ciphertext (52 B)
+        018fef21c6c9567448b35a885126018038969722a74bbb87
+        c66cf154
+        fff2ff50692b6401da5cdb47bf69a47e                    ← tag (16 B)
 ```
 
 ---
 
 ## 10. 安全性の考え方（要約）
 
-- **許可なく操作できない**: 制御メッセージは `k_i2r` で暗号化されていなければ受理されない。`k_i2r` の導出には `se`（`s_i` の秘密鍵が必要）と `ee`/`es`（`e_m`・`s_m` に対応する秘密鍵が必要）が入るので、Mac が許可済みとして保存した `s_i` の秘密鍵を持つ端末だけが有効なフレームを作れる。
+- **許可なく操作できない**: 制御メッセージは `k_i2r` で暗号化されていなければ受理されない。`k_i2r` の導出には `se`（`s_i` の秘密鍵が必要）と `ee`/`es`（`e_i` の秘密鍵が必要）が入るので、Mac が許可済みとして保存した `s_i` の秘密鍵を持つ端末だけが有効なフレームを作れる。
+- **鍵確認前は何も起きない**: Mac は `confirm` を復号できるまで、表示・許可ダイアログ・操作枠・回数カウントのどれにも触れない。許可済み iPhone の公開鍵（平文で見える）を名乗るだけの第三者は `confirm` を作れないので、「接続中」と表示させたり枠を占有したりできない。
 - **通信内容を読めない**: 鍵は `ee` を含むので、通信を見ているだけの第三者には導出できない。
-- **中間者**: 初回は SAS を両画面で照合する。中間者が介在すると両側の `th`・`ikm` が異なり、SAS が一致しない。2回目以降は双方が保存した長期公開鍵で `es`/`se` が決まり、iPhone は `hello_ack.s` をピン留め照合する。
+- **中間者**: 初回は SAS を両画面で照合する。中間者が介在すると両側の `th`・`ikm` が異なり、コミットメント（§4.6）により中間者は SAS を総当たりで合わせられない。2回目以降は双方が保存した長期公開鍵で `es`/`se` が決まり、iPhone は `hello_ack.s` をピン留め照合する。
 - **前方秘匿性**: 使い捨て鍵 `e_i`/`e_m` は接続後に破棄する。後で長期秘密鍵が漏れても、過去の接続の `ee` は再計算できない。
-- **再送**: 同じ `hello` を再送しても Mac は毎回新しい `e_m` を作るので鍵が変わり、録画したフレームは復号できない。接続内の再送・並べ替えは counter で拒否する。
+- **再送**: 同じ `hello`/`reveal` を再送しても Mac は毎回新しい `e_m` を作るので鍵が変わり、録画した `confirm` やフレームは復号できない。接続内の再送・並べ替え・欠落は counter（ちょうど +1）で拒否する。
 - **方向の分離**: 送受信で別の鍵を使うので、反射（相手のフレームを送り返す）は復号に失敗する。
 
 ## 11. 既知の限界
 
-- **識別子は秘匿しない**: `hello`/`hello_ack` は平文なので、同じネットワークの第三者には iPhone と Mac の表示名・長期公開鍵・`macId`・プロトコルバージョン・`mode`（初回ペアリングか再接続か）が見える。Bonjour の広告（名前・`macId`）も同様。
+- **識別子は秘匿しない**: `hello`/`hello_ack`/`reveal` は平文なので、同じネットワークの第三者には iPhone と Mac の表示名・長期公開鍵・`macId`・プロトコルバージョン・`mode`（初回ペアリングか再接続か）が見える。Bonjour の広告（名前・`macId`）も同様。
 - **接続の事実は隠せない**: 第三者は「誰かがこの Mac に接続している」こと、通信の量・タイミング（操作の頻度など）は分かる。
-- **妨害は防げない**: 同じ LAN の第三者は接続を切ったり、`pair` 要求で許可ダイアログを出させたりできる（レート制限と同時1件の制限で緩和するが、`s_i` を毎回変えればレート制限は回避できる）。ユーザーが SAS を照合せずに「許可」すれば中間者を許してしまう。
+- **妨害は防げない**: 同じ LAN の第三者は接続を切ったり、自分の鍵で `pair` 要求を送って許可ダイアログを出させたりできる。回数制限（鍵ごと: 60秒に3回拒否で60秒停止／全体: 60秒に10件／同時1件）で緩和するが、`s_i` を毎回変えれば鍵ごとの制限は回避でき、全体の制限に達すると正規の iPhone のペアリングも一時的に `rate_limited` になる（再接続 `resume` は影響を受けない）。
+- **ユーザーの照合に依存**: ユーザーが SAS を照合せずに「許可」すれば中間者や見知らぬ端末を許してしまう。
 - **Bonjour の TXT は認証されない**: 偽の Mac を広告することはできるが、`resume` ではピン留めで、`pair` では SAS 照合で検出される。
 - **クリップボードの上限**: 1メッセージ 65512 バイトを超える `clipboard_sync` は送られない。
 - **長期秘密鍵の漏えい**: 端末の長期秘密鍵が漏れた場合、その端末になりすました新しい接続ができる（過去の通信は読めない）。Mac 側で許可を取り消すことで止める。
