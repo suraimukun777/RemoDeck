@@ -4,6 +4,8 @@ import CryptoKit
 /// What the transport hands to a `Session`.
 public enum Inbound {
     case text(String)
+    /// A text frame exactly as received (preferred by the server: `th` must hash these very bytes).
+    case textBytes(Data)
     case binary(Data)
     case closed
 }
@@ -41,12 +43,14 @@ public final class Session {
         case waitReveal(Hello, helloBytes: Data, helloAckBytes: Data, ephemeral: Curve25519.KeyAgreement.PrivateKey)
         case waitConfirm(Hello, remoteStatic: Data, sas: String)
         case awaitApproval(Hello, remoteStatic: Data, since: Date)
-        case busy(deviceName: String, since: Date)
+        case busy(deviceName: String, remoteStatic: Data, since: Date)
         case active(deviceName: String)
         case closed
     }
 
     public let id: UUID
+    /// `TrustedDevice.id` once the peer is known to be trusted (resume confirmed, or pairing approved).
+    public private(set) var deviceId: String?
     private let macName: String
     private let identity: Curve25519.KeyAgreement.PrivateKey
     private let trust: TrustStore
@@ -79,7 +83,7 @@ public final class Session {
         case .awaitApproval:
             // §6.2: nothing but confirm/takeover/ACTIVE messages exist; any frame here is a violation.
             return encryptedProtocolError(event)
-        case let .busy(name, _): return onBusy(event, deviceName: name)
+        case let .busy(name, remoteStatic, _): return onBusy(event, deviceName: name, remoteStatic: remoteStatic)
         case let .active(name): return onActive(event, deviceName: name)
         case .closed: return []
         }
@@ -93,19 +97,20 @@ public final class Session {
         guard approved else {
             arbiter.recordDenial(publicKey: remoteStatic)
             send(.pairResult(approved: false, reason: PairFailureReason.denied), into: &out)
-            return finish(out)
+            return finish(out, cancelDialog: false)
         }
-        let device = TrustedDevice(id: Self.deviceId(remoteStatic), name: hello.name,
+        let device = TrustedDevice(id: Self.trustedDeviceId(remoteStatic), name: hello.name,
                                    publicKey: remoteStatic, pairedAt: now())
         do {
             try trust.add(device)
         } catch {
             // No pair_result reason fits a local storage failure; close without claiming success (§7: the phone
             // treats a bare disconnect as a non-final failure and the user can retry).
-            return finish(out)
+            return finish(out, cancelDialog: false)
         }
+        deviceId = device.id
         guard send(.pairResult(approved: true, reason: nil), into: &out) else { return out }
-        return out + admit(deviceName: hello.name)
+        return out + admit(deviceName: device.name, remoteStatic: remoteStatic)
     }
 
     /// Timeout checks; call periodically (e.g. every second).
@@ -116,7 +121,7 @@ public final class Session {
             var out: [Outbound] = [.cancelApproval]
             send(.pairResult(approved: false, reason: PairFailureReason.timeout), into: &out)
             return finish(out)
-        case let .busy(_, since) where now().timeIntervalSince(since) >= Self.busyTimeout:
+        case let .busy(_, _, since) where now().timeIntervalSince(since) >= Self.busyTimeout:
             return finish([])
         default:
             return []
@@ -136,8 +141,8 @@ public final class Session {
     // MARK: - WAIT_HELLO (§4.2)
 
     private func onHello(_ event: Inbound) -> [Outbound] {
-        guard case let .text(text) = event else { return plaintextError(ErrorCode.protocolError) }
-        let bytes = Data(text.utf8)
+        guard let received = Self.textBytes(event) else { return plaintextError(ErrorCode.protocolError) }
+        guard let bytes = received else { return finish([]) }   // invalid UTF-8 text frame
         guard bytes.count <= Self.maxHandshakeTextBytes else { return finish([]) }   // §2: oversize → close
 
         // 1. JSON, type, required fields with the right types.
@@ -176,8 +181,7 @@ public final class Session {
 
     private func onReveal(_ event: Inbound, hello: Hello, helloBytes: Data, helloAckBytes: Data,
                           ephemeral: Curve25519.KeyAgreement.PrivateKey) -> [Outbound] {
-        guard case let .text(text) = event else { return finish([]) }
-        let bytes = Data(text.utf8)
+        guard let received = Self.textBytes(event), let bytes = received else { return finish([]) }
         guard bytes.count <= Self.maxHandshakeTextBytes,
               let reveal = try? Reveal.decode(bytes),
               Handshake.isCanonical(reveal.s), Handshake.isCanonical(reveal.e),
@@ -209,7 +213,9 @@ public final class Session {
                 return finish(out)
             }
             try? trust.touch(id: device.id, at: now())   // non-fatal
-            return out + admit(deviceName: hello.name)
+            deviceId = device.id
+            // The name the user approved is shown, not whatever this hello claims.
+            return out + admit(deviceName: device.name, remoteStatic: remoteStatic)
         case .pair:
             guard arbiter.canRequestPairing(publicKey: remoteStatic) else {
                 endPairing()
@@ -222,14 +228,14 @@ public final class Session {
     }
 
     /// "枠が空き？" in §8.1: connected (ACTIVE) or busy (BUSY).
-    private func admit(deviceName: String) -> [Outbound] {
+    private func admit(deviceName: String, remoteStatic: Data) -> [Outbound] {
         var out: [Outbound] = []
         switch arbiter.requestActive(sessionId: id, deviceName: deviceName) {
         case .admit:
             return activate(deviceName: deviceName)
         case .busy(let holder):
             guard send(.busy(holder: holder), into: &out) else { return out }
-            state = .busy(deviceName: deviceName, since: now())
+            state = .busy(deviceName: deviceName, remoteStatic: remoteStatic, since: now())
             return out
         }
     }
@@ -243,11 +249,17 @@ public final class Session {
 
     // MARK: - BUSY (§4.8)
 
-    private func onBusy(_ event: Inbound, deviceName: String) -> [Outbound] {
+    private func onBusy(_ event: Inbound, deviceName: String, remoteStatic: Data) -> [Outbound] {
         guard case let .binary(frame) = event, let plain = try? cipher?.open(frame) else { return finish([]) }
         guard (try? ControlMessage.decode(plain)) == .takeover else {
             var out: [Outbound] = []
             send(.error(code: ErrorCode.protocolError), into: &out)
+            return finish(out)
+        }
+        // Revoked while waiting in BUSY: no takeover (Task 6 review).
+        guard trust.device(publicKey: remoteStatic) != nil else {
+            var out: [Outbound] = []
+            send(.error(code: ErrorCode.notPaired), into: &out)
             return finish(out)
         }
         let kicked = arbiter.takeover(sessionId: id, deviceName: deviceName)
@@ -294,12 +306,13 @@ public final class Session {
     }
 
     /// Appends `.close` (plus dialog/slot side effects for the state being left) and moves to CLOSED.
-    private func finish(_ out: [Outbound]) -> [Outbound] {
+    /// `cancelDialog: false` when the user's own decision already closed the dialog.
+    private func finish(_ out: [Outbound], cancelDialog: Bool = true) -> [Outbound] {
         if case .closed = state { return out.last == .close ? out : out + [.close] }
         let previous = state
         cleanup()
         var result = out
-        if case .awaitApproval = previous, !result.contains(.cancelApproval) { result.append(.cancelApproval) }
+        if cancelDialog, case .awaitApproval = previous, !result.contains(.cancelApproval) { result.append(.cancelApproval) }
         result.append(.close)
         if case .active = previous { result.append(.deviceDisconnected) }
         return result
@@ -336,12 +349,21 @@ public final class Session {
         return finish(out)
     }
 
+    /// nil: not a text frame. .some(nil): a text frame that is not valid UTF-8.
+    private static func textBytes(_ event: Inbound) -> Data?? {
+        switch event {
+        case .text(let s): return .some(Data(s.utf8))
+        case .textBytes(let d): return .some(String(data: d, encoding: .utf8) == nil ? nil : d)
+        default: return nil
+        }
+    }
+
     private func plaintextError(_ code: String, min: Int? = nil) -> [Outbound] {
         finish([.sendText(String(decoding: MacMessage.error(code: code, min: min).encode(), as: UTF8.self))])
     }
 
     /// `TrustedDevice.id` = macId formula applied to s_i.pub (§3.3). Same bytes as `Handshake.macId`.
-    private static func deviceId(_ publicKey: Data) -> String {
+    private static func trustedDeviceId(_ publicKey: Data) -> String {
         guard let key = try? Curve25519.KeyAgreement.PublicKey(rawRepresentation: publicKey) else {
             return SHA256.hash(data: publicKey).prefix(8).map { String(format: "%02x", $0) }.joined()
         }

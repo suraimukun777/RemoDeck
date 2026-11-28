@@ -122,6 +122,8 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(stored?.name, "iPhone 15 Pro")
         XCTAssertEqual(stored?.id, Handshake.macId(staticPublicKey: p.staticKey.publicKey))
         XCTAssertEqual(arbiter.activeDeviceName, "iPhone 15 Pro")
+        XCTAssertEqual(s.deviceId, stored?.id)
+        XCTAssertFalse(done.contains(.cancelApproval))
         // In-flight pairing slot is freed once the dialog closes.
         if case .admit(let tok) = arbiter.beginPairing() { arbiter.endPairing(tok) } else { XCTFail("pair slot not freed") }
     }
@@ -133,7 +135,9 @@ final class SessionTests: XCTestCase {
         let out = s.approvalDecided(false)
         XCTAssertEqual(try p.open(binaries(out)[0]), .pairResult(approved: false, reason: "denied"))
         XCTAssertEqual(out.last, .close)
+        XCTAssertFalse(out.contains(.cancelApproval), "the user already closed the dialog by deciding")
         XCTAssertNil(trust.device(publicKey: p.publicKey))
+        XCTAssertNil(s.deviceId)
         arbiter.recordDenial(publicKey: p.publicKey)
         arbiter.recordDenial(publicKey: p.publicKey)
         XCTAssertFalse(arbiter.canRequestPairing(publicKey: p.publicKey), "session should have recorded the first denial")
@@ -197,6 +201,7 @@ final class SessionTests: XCTestCase {
         _ = s.receive(p.confirm())
         let out = s.approvalDecided(true)
         XCTAssertEqual(out.last, .close)
+        XCTAssertFalse(out.contains(.cancelApproval))
         for f in binaries(out) {
             XCTAssertNotEqual(try p.open(f), .pairResult(approved: true, reason: nil))
         }
@@ -243,6 +248,23 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(arbiter.activeDeviceName, "iPhone 15 Pro")
     }
 
+    func test_resumeUsesStoredName() throws {
+        let p = FakePhone(name: "Renamed Phone", mode: .resume)
+        try trust.add(TrustedDevice(id: Handshake.macId(staticPublicKey: p.staticKey.publicKey),
+                                    name: "Stored Name", publicKey: p.publicKey, pairedAt: t))
+        let s = makeSession()
+        try handshake(s, p)
+        let out = s.receive(p.confirm())
+        XCTAssertTrue(out.contains(.deviceConnected(name: "Stored Name")), "\(out)")
+        XCTAssertEqual(arbiter.activeDeviceName, "Stored Name")
+        XCTAssertEqual(s.deviceId, Handshake.macId(staticPublicKey: p.staticKey.publicKey))
+        // A second device sees the stored name as the busy holder.
+        let pb = FakePhone(name: "iPhone B", mode: .resume); try pairDevice(pb)
+        let sb = makeSession()
+        try handshake(sb, pb)
+        XCTAssertEqual(try pb.open(binaries(sb.receive(pb.confirm()))[0]), .busy(holder: "Stored Name"))
+    }
+
     func test_resumeUnknownDeviceGetsNotPaired() throws {
         let p = FakePhone(mode: .resume)
         let s = makeSession()
@@ -287,6 +309,21 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(kicked.last, .close)
         XCTAssertEqual(sa.receive(.closed), [])
         XCTAssertEqual(arbiter.activeDeviceName, "iPhone B", "kicked session must not release the new holder's slot")
+    }
+
+    func test_revokedWhileBusyCannotTakeOver() throws {
+        let pa = FakePhone(name: "iPhone A", mode: .resume); try pairDevice(pa)
+        let pb = FakePhone(name: "iPhone B", mode: .resume); try pairDevice(pb)
+        _ = try connectedResume(pa)
+        let sb = makeSession()
+        try handshake(sb, pb)
+        XCTAssertEqual(try pb.open(binaries(sb.receive(pb.confirm()))[0]), .busy(holder: "iPhone A"))
+        try trust.remove(id: Handshake.macId(staticPublicKey: pb.staticKey.publicKey))
+        let out = sb.receive(pb.send(.takeover))
+        XCTAssertEqual(try pb.open(binaries(out)[0]), .error(code: "not_paired"))
+        XCTAssertEqual(out.last, .close)
+        XCTAssertFalse(out.contains { if case .kickSession = $0 { return true } else { return false } })
+        XCTAssertEqual(arbiter.activeDeviceName, "iPhone A")
     }
 
     func test_busyTimesOutAfter60s() throws {
@@ -412,6 +449,23 @@ final class SessionTests: XCTestCase {
         try handshake(s, p)
         XCTAssertEqual(s.receive(p.send(.ping)), [.close])  // decrypts, but not confirm
         XCTAssertNil(arbiter.activeDeviceName)
+    }
+
+    func test_textBytesHandshakeUsesExactReceivedBytes() throws {
+        let p = FakePhone(name: "太郎の iPhone 🍎", mode: .pair)
+        guard case .text(let helloText) = p.hello() else { return XCTFail() }
+        let s = makeSession()
+        let ack = s.receive(.textBytes(Data(helloText.utf8)))
+        let ackText = try XCTUnwrap(texts(ack).first)
+        guard case .text(let revealText) = try p.reveal(after: ackText) else { return XCTFail() }
+        XCTAssertEqual(s.receive(.textBytes(Data(revealText.utf8))), [])
+        // Same transcript on both sides, so confirm decrypts.
+        XCTAssertEqual(s.receive(p.confirm()).first, .confirmed)
+    }
+
+    func test_invalidUTF8TextBytesCloses() {
+        let s = makeSession()
+        XCTAssertEqual(s.receive(.textBytes(Data([0x7b, 0xff, 0xfe, 0x7d]))), [.close])
     }
 
     func test_nothingVisibleBeforeConfirm() throws {
