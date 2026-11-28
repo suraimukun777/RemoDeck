@@ -29,51 +29,56 @@ class PairingScreen extends StatelessWidget {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (macName != null)
-                Text(
-                  macName!,
-                  key: const Key('pairing_mac_name'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 16, color: colors.textMuted),
-                ),
-              const SizedBox(height: 12),
-              Text(
-                l.allowOnMac,
-                maxLines: 1,
-                softWrap: false,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 32),
-              if (sas != null)
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    groupSas(sas!),
+          // Full width so every line is centred on the screen, not on the
+          // widest child.
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (macName != null)
+                  Text(
+                    macName!,
+                    key: const Key('pairing_mac_name'),
                     maxLines: 1,
-                    softWrap: false,
-                    style: const TextStyle(
-                      fontSize: 56,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 6,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 16, color: colors.textMuted),
                   ),
-                )
-              else
-                const CircularProgressIndicator(),
-              const SizedBox(height: 40),
-              TextButton(
-                onPressed: onCancel,
-                child: Text(l.cancel, maxLines: 1, softWrap: false),
-              ),
-            ],
+                const SizedBox(height: 12),
+                Text(
+                  l.allowOnMac,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 32),
+                if (sas != null)
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      groupSas(sas!),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(
+                        fontSize: 56,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 6,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  )
+                else
+                  const CircularProgressIndicator(),
+                const SizedBox(height: 40),
+                TextButton(
+                  onPressed: onCancel,
+                  child: Text(l.cancel, maxLines: 1, softWrap: false),
+                ),
+              ],
+            ),
           ),
         ),
       ),

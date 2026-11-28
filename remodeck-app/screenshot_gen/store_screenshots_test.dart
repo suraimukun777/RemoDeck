@@ -1,9 +1,10 @@
+// Store-screenshot generator, not a unit test: it seeds prefs the same way tests do.
+// ignore_for_file: invalid_use_of_visible_for_testing_member
 // App Store screenshot generator (NOT part of the default `flutter test`).
 // Run: flutter test screenshot_gen/store_screenshots_test.dart
 // Renders the real widgets at 1320x2868 (440x956 @3x), ja, dark.
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
