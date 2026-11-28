@@ -14,3 +14,7 @@ A few resources to get you started if this is your first Flutter project:
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
+
+## Store screenshots
+
+Run `flutter test screenshot_gen/store_screenshots_test.dart` to regenerate `../screenshots/v1/ja/*.png` (1320x2868, ja, dark; uses macOS Hiragino fonts, no simulator). Not run by plain `flutter test`.
