@@ -437,6 +437,12 @@ abstract class AppLocalizations {
   /// **'シートを閉じる'**
   String get closeSheet;
 
+  /// No description provided for @closeShortcuts.
+  ///
+  /// In ja, this message translates to:
+  /// **'ショートカットを閉じる'**
+  String get closeShortcuts;
+
   /// No description provided for @shortcutCopy.
   ///
   /// In ja, this message translates to:

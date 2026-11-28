@@ -57,6 +57,7 @@
   "connectionConnecting": "Connecting",
   "connectionDisconnected": "Disconnected",
   "closeSheet": "Close sheet",
+  "closeShortcuts": "Close shortcuts",
   "shortcutCopy": "Copy",
   "shortcutPaste": "Paste",
   "shortcutCut": "Cut",

@@ -182,6 +182,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get closeSheet => 'Close sheet';
 
   @override
+  String get closeShortcuts => 'Close shortcuts';
+
+  @override
   String get shortcutCopy => 'Copy';
 
   @override

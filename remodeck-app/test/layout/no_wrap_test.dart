@@ -373,6 +373,14 @@ void main() {
         expectSingleLineLabels(t, 'control + keyboard');
       });
 
+      testWidgets('control screen with inline shortcuts panel', (t) async {
+        await pumpControl(t);
+        await t.tap(find.byKey(const Key('action_shortcuts')));
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('shortcuts_panel')), findsOneWidget);
+        expectSingleLineLabels(t, 'control + shortcuts panel');
+      });
+
       testWidgets('control screen reconnecting banner', (t) async {
         await _setView(t);
         final session = _Session(
@@ -400,7 +408,7 @@ void main() {
         expectSingleLineLabels(t, 'control reconnecting');
       });
 
-      for (final sheet in ['shortcuts', 'media', 'clipboard']) {
+      for (final sheet in ['media', 'clipboard']) {
         testWidgets('$sheet sheet', (t) async {
           await pumpControl(t);
           await t.tap(find.byKey(Key('action_$sheet')));

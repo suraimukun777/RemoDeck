@@ -41,6 +41,9 @@ class _ControlScreenState extends State<ControlScreen> {
   /// Live keyboard shown under the trackpad (the trackpad shrinks).
   bool _keyboardOpen = false;
 
+  /// Shortcuts panel shown in the same slot (never together with the keyboard).
+  bool _shortcutsOpen = false;
+
   @override
   void initState() {
     super.initState();
@@ -100,39 +103,60 @@ class _ControlScreenState extends State<ControlScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          children: [
-            _topBar(),
-            if (_reconnecting) _reconnectBanner(),
-            if (_status.macPermissionMissing) _banner(),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                child: Trackpad(
-                  onMessage: _send,
-                  sensitivity: widget.settings.sensitivity,
-                  touching: widget.trackpadTouching,
-                  onTapOverride: _keyboardOpen
-                      ? () => setState(() => _keyboardOpen = false)
-                      : null,
-                ),
+        child: LayoutBuilder(
+          builder:
+              (context, box) => Column(
+                children: [
+                  _topBar(),
+                  if (_reconnecting) _reconnectBanner(),
+                  if (_status.macPermissionMissing) _banner(),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                      child: Trackpad(
+                        onMessage: _send,
+                        sensitivity: widget.settings.sensitivity,
+                        touching: widget.trackpadTouching,
+                        onTapOverride:
+                            _keyboardOpen
+                                ? () => setState(() => _keyboardOpen = false)
+                                : null,
+                      ),
+                    ),
+                  ),
+                  if (_keyboardOpen) LiveKeyboard(onMessage: _send),
+                  if (_shortcutsOpen)
+                    ShortcutsPanel(
+                      key: const Key('shortcuts_panel'),
+                      os: _status.macOs,
+                      onMessage: _send,
+                      onClose: () => setState(() => _shortcutsOpen = false),
+                      maxHeight: box.maxHeight * 0.45,
+                    ),
+                  ActionBar(
+                    keyboardActive: _keyboardOpen,
+                    shortcutsActive: _shortcutsOpen,
+                    onKeyboard:
+                        () => setState(() {
+                          _keyboardOpen = !_keyboardOpen;
+                          if (_keyboardOpen) _shortcutsOpen = false;
+                        }),
+                    onShortcuts:
+                        () => setState(() {
+                          _shortcutsOpen = !_shortcutsOpen;
+                          if (_shortcutsOpen) _keyboardOpen = false;
+                        }),
+                    onMedia: () => _sheet((_) => MediaSheet(onMessage: _send)),
+                    onClipboard:
+                        () => _sheet(
+                          (_) => ClipboardSheet(
+                            onMessage: _send,
+                            lastReceived: _lastFromMac,
+                          ),
+                        ),
+                  ),
+                ],
               ),
-            ),
-            if (_keyboardOpen) LiveKeyboard(onMessage: _send),
-            ActionBar(
-              onKeyboard: () => setState(() => _keyboardOpen = !_keyboardOpen),
-              onShortcuts: () => _sheet(
-                (_) => ShortcutsSheet(os: _status.macOs, onMessage: _send),
-              ),
-              onMedia: () => _sheet((_) => MediaSheet(onMessage: _send)),
-              onClipboard: () => _sheet(
-                (_) => ClipboardSheet(
-                  onMessage: _send,
-                  lastReceived: _lastFromMac,
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );

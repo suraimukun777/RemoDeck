@@ -182,6 +182,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get closeSheet => 'シートを閉じる';
 
   @override
+  String get closeShortcuts => 'ショートカットを閉じる';
+
+  @override
   String get shortcutCopy => 'コピー';
 
   @override

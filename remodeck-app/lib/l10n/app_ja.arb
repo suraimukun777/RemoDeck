@@ -65,6 +65,7 @@
   "connectionConnecting": "接続中",
   "connectionDisconnected": "未接続",
   "closeSheet": "シートを閉じる",
+  "closeShortcuts": "ショートカットを閉じる",
   "shortcutCopy": "コピー",
   "shortcutPaste": "ペースト",
   "shortcutCut": "カット",

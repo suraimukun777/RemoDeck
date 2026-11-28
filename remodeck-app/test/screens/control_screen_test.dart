@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remodeck/models/message.dart';
 import 'package:remodeck/screens/control_screen.dart';
@@ -89,8 +90,12 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('shortcut_copy')));
     expect(session.sent.last, {'type': 'key_combo', 'keys': ['cmd', 'c']});
+    await t.ensureVisible(find.byKey(const Key('shortcut_mission_control')));
+    await t.pump();
     await t.tap(find.byKey(const Key('shortcut_mission_control')));
     expect(session.sent.last, {'type': 'key_press', 'key': 'mission_control'});
+    await t.ensureVisible(find.byKey(const Key('shortcut_desktop_left')));
+    await t.pump();
     await t.tap(find.byKey(const Key('shortcut_desktop_left')));
     expect(session.sent.last, {'type': 'key_combo', 'keys': ['ctrl', 'left']});
   });
@@ -309,5 +314,107 @@ void main() {
     await t.pump();
     expect(session.sent.single['type'], 'mouse_click');
     expect(find.byKey(const Key('live_input')), findsOneWidget);
+  });
+
+  group('inline shortcuts panel', () {
+    Finder panel() => find.byKey(const Key('shortcuts_panel'));
+    int clicks() => session.sent.where((m) => m['type'] == 'mouse_click').length;
+
+    testWidgets('toggle opens/closes; not a modal sheet', (t) async {
+      await pump(t);
+      expect(panel(), findsNothing);
+      await t.tap(find.byKey(const Key('action_shortcuts')));
+      await t.pumpAndSettle();
+      expect(panel(), findsOneWidget);
+      expect(find.byType(ModalBottomSheetRoute), findsNothing);
+      expect(find.byKey(const Key('shortcut_copy')), findsOneWidget);
+      await t.tap(find.byKey(const Key('action_shortcuts')));
+      await t.pumpAndSettle();
+      expect(panel(), findsNothing);
+    });
+
+    testWidgets('close control closes the panel', (t) async {
+      await pump(t);
+      await t.tap(find.byKey(const Key('action_shortcuts')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shortcuts_close')));
+      await t.pumpAndSettle();
+      expect(panel(), findsNothing);
+    });
+
+    testWidgets('only one inline panel at a time', (t) async {
+      await pump(t);
+      await t.tap(find.byKey(const Key('action_keyboard')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('action_shortcuts')));
+      await t.pumpAndSettle();
+      expect(panel(), findsOneWidget);
+      expect(find.byKey(const Key('live_input')), findsNothing);
+      await t.tap(find.byKey(const Key('action_keyboard')));
+      await t.pumpAndSettle();
+      expect(panel(), findsNothing);
+      expect(find.byKey(const Key('live_input')), findsOneWidget);
+    });
+
+    testWidgets('trackpad works while open: tap clicks, panel stays', (t) async {
+      await pump(t);
+      await t.tap(find.byKey(const Key('action_shortcuts')));
+      await t.pumpAndSettle();
+      session.sent.clear();
+      await t.tapAt(const Offset(150, 150));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(clicks(), 1);
+      expect(panel(), findsOneWidget);
+      await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 40)));
+      final g = await t.startGesture(const Offset(150, 150));
+      await t.pump(const Duration(milliseconds: 30));
+      await g.moveBy(const Offset(30, 0));
+      await t.pump(const Duration(milliseconds: 30));
+      await g.up();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(session.sent.any((m) => m['type'] == 'mouse_move'), isTrue);
+    });
+
+    testWidgets('shortcut tap sends and leaves panel open', (t) async {
+      await pump(t);
+      await t.tap(find.byKey(const Key('action_shortcuts')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shortcut_copy')));
+      await t.pump();
+      expect(session.sent.last, {'type': 'key_combo', 'keys': ['cmd', 'c']});
+      expect(panel(), findsOneWidget);
+    });
+
+    testWidgets('panel capped at 45% of height; trackpad stays big', (t) async {
+      await pump(t);
+      final full = t.getSize(find.byType(Trackpad)).height;
+      await t.tap(find.byKey(const Key('action_shortcuts')));
+      await t.pumpAndSettle();
+      expect(t.getSize(panel()).height, lessThanOrEqualTo(800 * 0.45 + 0.5));
+      final shrunk = t.getSize(find.byType(Trackpad)).height;
+      expect(shrunk, lessThan(full));
+      expect(shrunk, greaterThan(150));
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('action bar marks the open panel/keyboard', (t) async {
+      await pump(t);
+      final handle = t.ensureSemantics();
+      bool active(String k) => t
+          .getSemantics(find.byKey(Key(k)))
+          // ignore: deprecated_member_use
+          .hasFlag(SemanticsFlag.isSelected);
+      expect(active('action_shortcuts'), isFalse);
+      await t.tap(find.byKey(const Key('action_shortcuts')));
+      await t.pumpAndSettle();
+      expect(active('action_shortcuts'), isTrue);
+      expect(active('action_keyboard'), isFalse);
+      await t.tap(find.byKey(const Key('action_keyboard')));
+      await t.pumpAndSettle();
+      expect(active('action_shortcuts'), isFalse);
+      expect(active('action_keyboard'), isTrue);
+      handle.dispose();
+    });
   });
 }

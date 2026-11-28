@@ -11,7 +11,13 @@ class ActionBar extends StatelessWidget {
     required this.onShortcuts,
     required this.onMedia,
     required this.onClipboard,
+    this.keyboardActive = false,
+    this.shortcutsActive = false,
   });
+
+  /// The inline keyboard / shortcuts panel is currently open.
+  final bool keyboardActive;
+  final bool shortcutsActive;
 
   final VoidCallback onKeyboard;
   final VoidCallback onShortcuts;
@@ -24,10 +30,38 @@ class ActionBar extends StatelessWidget {
     final c = RemoDeckColors.of(context);
     return Row(
       children: [
-        _item(c, const Key('action_keyboard'), Icons.keyboard, l.keyboard, onKeyboard),
-        _item(c, const Key('action_shortcuts'), Icons.bolt, l.shortcuts, onShortcuts),
-        _item(c, const Key('action_media'), Icons.music_note, l.media, onMedia),
-        _item(c, const Key('action_clipboard'), Icons.content_paste, l.clipboard, onClipboard),
+        _item(
+          c,
+          const Key('action_keyboard'),
+          Icons.keyboard,
+          l.keyboard,
+          onKeyboard,
+          keyboardActive,
+        ),
+        _item(
+          c,
+          const Key('action_shortcuts'),
+          Icons.bolt,
+          l.shortcuts,
+          onShortcuts,
+          shortcutsActive,
+        ),
+        _item(
+          c,
+          const Key('action_media'),
+          Icons.music_note,
+          l.media,
+          onMedia,
+          false,
+        ),
+        _item(
+          c,
+          const Key('action_clipboard'),
+          Icons.content_paste,
+          l.clipboard,
+          onClipboard,
+          false,
+        ),
       ],
     );
   }
@@ -38,29 +72,37 @@ class ActionBar extends StatelessWidget {
     IconData icon,
     String label,
     VoidCallback onTap,
+    bool active,
   ) {
+    final fg = active ? c.primary : c.text;
     return Expanded(
-      child: InkWell(
-        key: key,
-        onTap: () {
-          Haptics.light();
-          onTap();
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, color: c.text, size: 24),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: c.textSecondary, fontSize: 11),
-              ),
-            ],
+      child: Semantics(
+        selected: active,
+        child: InkWell(
+          key: key,
+          onTap: () {
+            Haptics.light();
+            onTap();
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, color: fg, size: 24),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: active ? c.primary : c.textSecondary,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
