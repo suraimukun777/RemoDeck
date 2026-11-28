@@ -31,4 +31,31 @@ public enum KeyMap {
     }
 
     public static func modifier(for name: String) -> ModifierFlags? { modifiers[name] }
+
+    /// Left/right/down/up. A real keyboard sends these with the fn and numeric-pad flags set;
+    /// system shortcuts such as Ctrl+Left ("move left a space") only match with those flags.
+    public static func isArrowKey(_ code: UInt16) -> Bool { (123...126).contains(code) }
+
+    /// Keys a real keyboard reports with the fn flag: arrows, navigation keys, forward delete, F-keys.
+    public static func isFunctionKey(_ code: UInt16) -> Bool {
+        isArrowKey(code) || functionKeys.contains(code)
+    }
+
+    private static let functionKeys: Set<UInt16> = [
+        115, 119, 116, 121, 117,                                   // home end pgup pgdn fwd-delete
+        122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111,   // F1–F12
+    ]
+
+    /// Virtual key codes of the modifier keys in `flags`, in the order they are pressed
+    /// (released in reverse). Some system shortcuts ignore a stroke whose modifier was never
+    /// seen going down, so the injector presses these around the stroke.
+    public static func modifierKeyCodes(for flags: ModifierFlags) -> [UInt16] {
+        var out: [UInt16] = []
+        if flags.contains(.control) { out.append(59) }
+        if flags.contains(.option) { out.append(58) }
+        if flags.contains(.shift) { out.append(56) }
+        if flags.contains(.command) { out.append(55) }
+        if flags.contains(.function) { out.append(63) }
+        return out
+    }
 }

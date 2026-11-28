@@ -28,7 +28,7 @@ final class CGEventInjector: InputInjector {
             held.remove(button)
             postMouse(Self.upType(button), button: button, at: cursor(), clickState: 1)
         case let .scroll(dx, dy): scroll(dx: dx, dy: dy)
-        case let .key(stroke): key(stroke.keyCode, flags: Self.cgFlags(stroke.flags))
+        case let .key(stroke): keyStroke(stroke.keyCode, modifiers: stroke.flags)
         case let .text(chunks): text(chunks)
         case let .media(action): media(action)
         case .missionControl:
@@ -103,6 +103,40 @@ final class CGEventInjector: InputInjector {
     }
 
     // MARK: - Keyboard
+
+    /// A shortcut the way a real keyboard sends it: modifier keys go down, the key is pressed with
+    /// the full flag set (arrows also carry fn + numeric pad, navigation/F-keys carry fn), then the
+    /// modifiers come up in reverse. System shortcuts such as Ctrl+Left/Right (switch desktop)
+    /// only fire with this sequence; a bare flagged keystroke is treated as a plain arrow.
+    private func keyStroke(_ code: UInt16, modifiers: ModifierFlags) {
+        let modifierCodes = KeyMap.modifierKeyCodes(for: modifiers)
+        var held: CGEventFlags = []
+        for (i, m) in modifierCodes.enumerated() {
+            held.insert(Self.cgFlags(Self.flag(forModifierAt: i, of: modifiers)))
+            postModifier(m, down: true, flags: held)
+        }
+        var flags = Self.cgFlags(modifiers)
+        if KeyMap.isFunctionKey(code) { flags.insert(.maskSecondaryFn) }
+        if KeyMap.isArrowKey(code) { flags.insert(.maskNumericPad) }
+        key(code, flags: flags)
+        for (i, m) in modifierCodes.enumerated().reversed() {
+            held.remove(Self.cgFlags(Self.flag(forModifierAt: i, of: modifiers)))
+            postModifier(m, down: false, flags: held)
+        }
+    }
+
+    private func postModifier(_ code: UInt16, down: Bool, flags: CGEventFlags) {
+        guard let e = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(code), keyDown: down) else { return }
+        e.type = .flagsChanged
+        e.flags = flags
+        e.post(tap: .cghidEventTap)
+    }
+
+    /// The single modifier flag behind `KeyMap.modifierKeyCodes(for:)[index]` (same order).
+    private static func flag(forModifierAt index: Int, of modifiers: ModifierFlags) -> ModifierFlags {
+        let ordered: [ModifierFlags] = [.control, .option, .shift, .command, .function]
+        return ordered.filter { modifiers.contains($0) }[index]
+    }
 
     private func key(_ code: UInt16, flags: CGEventFlags) {
         for down in [true, false] {
