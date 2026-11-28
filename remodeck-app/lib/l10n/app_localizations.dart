@@ -98,7 +98,7 @@ abstract class AppLocalizations {
   /// No description provided for @nearbyPcs.
   ///
   /// In ja, this message translates to:
-  /// **'近くの PC'**
+  /// **'近くの Mac'**
   String get nearbyPcs;
 
   /// No description provided for @paired.
@@ -134,7 +134,7 @@ abstract class AppLocalizations {
   /// No description provided for @pcAppHint.
   ///
   /// In ja, this message translates to:
-  /// **'PC 用アプリ: remodeck.vercel.app'**
+  /// **'Mac 用アプリ: remodeck.vercel.app'**
   String get pcAppHint;
 
   /// No description provided for @localNetworkNeeded.

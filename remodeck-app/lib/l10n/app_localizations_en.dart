@@ -9,7 +9,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get nearbyPcs => 'Nearby PCs';
+  String get nearbyPcs => 'Nearby Macs';
 
   @override
   String get paired => 'Paired';
@@ -27,7 +27,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manualConnect => 'Connect via QR code or address';
 
   @override
-  String get pcAppHint => 'PC app: remodeck.vercel.app';
+  String get pcAppHint => 'Mac app: remodeck.vercel.app';
 
   @override
   String get localNetworkNeeded => 'Local Network access is required';
