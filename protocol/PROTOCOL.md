@@ -27,7 +27,7 @@
      reveal {s=s_i.pub, e=e_i.pub}  ──────────────────────────────────────▶
                                                      commit 照合
 
-  両者: ikm = ee || es || se、th = SHA-256(hello || hello_ack || reveal)
+  両者: ikm = ee || es || se、th = SHA-256(hello || hello_ack || s_i.pub || e_i.pub)
         k_i2r, k_r2i, SAS を導出（§4）
 
   ④ 以降はすべてバイナリフレーム（暗号化）
@@ -153,11 +153,8 @@ Mac が `hello` を受けたときの検査（この順）:
 {"type":"reveal","s":"<s_i.pub base64>","e":"<e_i.pub base64>"}
 ```
 
-**`reveal` のペイロードは MUST 次の正規形と1バイトも違わないこと**（キー順 `type, s, e`、空白なし、他のフィールドなし、base64 は §3.2 の正規形）:
-
-```
-{"type":"reveal","s":"<44文字>","e":"<44文字>"}          // 常に 119 バイト
-```
+- JSON のキーの順序・空白は自由。未知のフィールドは無視する。`reveal` のテキストそのものは `th` に入らない（`th` に入るのはデコードした鍵の生バイト。§4.5）。
+- `s`・`e` は §3.2 の厳格なデコード（正規形の標準 base64、ちょうど32バイト）に通らなければならない。
 
 iPhone が `hello_ack` を受けたときの検査（違反なら何も送らずに切断）:
 
@@ -173,8 +170,8 @@ iPhone が `hello_ack` を受けたときの検査（違反なら何も送らず
 
 Mac が `reveal` を受けたときの検査（この順）。**いずれかに違反したら何も送らずに切断する**:
 
-1. テキストフレームであり、ペイロードが上記の正規形にバイト単位で一致する（`s`・`e` を §3.2 でデコードし、正規形を組み立て直して比較するのが簡単）。
-2. `SHA-256(s || e)`（デコード後の生バイト）が `hello.commit` のデコード結果と一致する。
+1. テキストフレームであり、JSON として正しく `type == "reveal"`、`s`・`e` が §3.2 の厳格なデコードでちょうど32バイトになる。
+2. `SHA-256(s || e)`（デコード後の生バイト64バイト）が `hello.commit` のデコード結果と一致する。
 3. §4.5 の DH を計算し、3つの結果のいずれも全ゼロでない（小位数点による攻撃の防止）。
 
 通れば §4.5 で鍵と SAS を導出し、`confirm` を待つ。
@@ -215,8 +212,9 @@ se = X25519(e_m.priv, s_i.pub)
 ```
 ikm  = ee || es || se                                   // 96 バイト
 salt = UTF-8("RemoDeck/v1")                             // 11 バイト: 52 65 6d 6f 44 65 63 6b 2f 76 31
-th   = SHA-256( hello_bytes || hello_ack_bytes || reveal_bytes )      // 32 バイト
-          // 各 *_bytes は ①②③ のテキストフレームのペイロード（UTF-8）そのもの
+th   = SHA-256( hello_bytes || hello_ack_bytes || s_i.pub || e_i.pub )   // 32 バイト
+          // hello_bytes / hello_ack_bytes は ①② のテキストフレームのペイロード（UTF-8）そのもの
+          // s_i.pub / e_i.pub は reveal をデコードした生の公開鍵（各32バイト）。reveal のテキストは入れない
 
 okm   = HKDF-SHA256(ikm, salt, info = UTF-8("keys") || th, L = 64)   // info は 4+32 = 36 バイト
 k_i2r = okm[0..32]      // iPhone → Mac 方向の鍵
@@ -229,7 +227,7 @@ sas     = 10進6桁ゼロ埋め( uint32_big_endian(sas_raw) mod 1_000_000 )
 - HKDF は RFC 5869（Extract → Expand）。`salt` は Extract の salt、`info` は Expand の info。
 - CryptoKit: `HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: ikm), salt: salt, info: info, outputByteCount: n)`。
 - Dart: `Hkdf(hmac: Hmac.sha256(), outputLength: n).deriveKey(secretKey: SecretKey(ikm), nonce: salt, info: info)`（`cryptography` では salt を `nonce` 引数で渡す）。
-- `sas` は文字列。表示時は `783 385` のように3桁ずつ区切ってよいが、値としては6文字の数字列。
+- `sas` は文字列。表示時は `967 236` のように3桁ずつ区切ってよいが、値としては6文字の数字列。
 - 鍵導出後、`e_i.priv` / `e_m.priv` と `ee`・`es`・`se`・`ikm` は MUST 破棄する（`pair` の許可待ちの間は `sas` 文字列だけ保持してよい）。
 
 ### 4.6 コミットメントが SAS の総当たりを防ぐ理由
@@ -244,11 +242,13 @@ SAS は6桁（100万通り）しかない。もし一方が**相手の使い捨�
 中間者 A が iPhone と Mac の間に入る場合:
 
 - **iPhone 側の接続**（A が Mac のふりをする）: A は `hello_ack'` で自分の鍵を送らなければ iPhone の `reveal` を受け取れない。`hello_ack'` を送る時点で A は `commit` しか知らず、`e_i` に応じて鍵を選ぶことができない。
-- **Mac 側の接続**（A が iPhone のふりをする）: A は `hello'` の `commit'` で自分の鍵を確定させてからでないと `e_m` を見られない。`e_m` を見た後に A が選べるのは `reveal'` だけだが、鍵は `commit'` で固定され、`reveal'` のバイト列は正規形でなければ拒否されるので（§4.3）、`th` を変える自由も残らない。
+- **Mac 側の接続**（A が iPhone のふりをする）: A は `hello'` の `commit'` で自分の鍵を確定させてからでないと `e_m` を見られない。`e_m` を見た後に A が送るのは `reveal'` だけだが、その中の鍵は `commit'` で固定されている。`th` に入るのはデコードした鍵の生バイトであり `reveal'` のテキストではないので、空白・キー順・未知フィールドを変えても `th` は変わらない。
+
+`th` に入る平文テキスト（`hello`・`hello_ack`）は総当たりの手段にならない。どちらも、それを送る側が相手側の使い捨て鍵を知る前に確定しているからである: `hello'` は `e_m` を見る前に、`hello_ack'` は `e_i` を見る前に送られる（A が `hello_ack'` の段階で知っているのは `commit` だけ）。A が自由に変えられるテキストは、相手の鍵が分かる前に固定されてしまう。
 
 したがって中間者が両側で同じ SAS を出せる確率は1回の試行につき約 1/1,000,000 であり、試行するたびに Mac に許可ダイアログが出る（§4.7 の回数制限もかかる）。
 
-> 注意: `reveal` の正規形の検査を省くと、中間者は `reveal'` に空白や未知フィールドを加えて `th` を変え、SAS を総当たりできてしまう。Mac は MUST バイト単位で照合すること。
+> 注意: `th` に `reveal` のテキストを入れてはならない。入れると中間者は `e_m` と SAS1 を知った後で `reveal'` の空白や未知フィールドを変えて `th` を変え、SAS を総当たりできてしまう。
 
 ### 4.7 Mac の最初の暗号化メッセージ
 
@@ -441,7 +441,7 @@ SAS は6桁（100万通り）しかない。もし一方が**相手の使い捨�
 | `taken_over` | 暗号化 | Mac | 別の端末に交代された | 再試行しない |
 
 - `error` を送った側はその直後に WebSocket を閉じる。
-- 次の場合は `error` を送らずに即切断する: `reveal` の検査失敗（正規形・commit 不一致・全ゼロ DH）、`confirm` の検査失敗、復号失敗、counter 違反、フレーム長超過、ハンドシェイク後のテキストフレーム、ハンドシェイク中の想定外のフレーム種別。
+- 次の場合は `error` を送らずに即切断する: `reveal` の検査失敗（形式・base64・commit 不一致・全ゼロ DH）、`confirm` の検査失敗、復号失敗、counter 違反、フレーム長超過、ハンドシェイク後のテキストフレーム、ハンドシェイク中の想定外のフレーム種別。
 - iPhone は検査に失敗したとき（§4.3）は何も送らずに切断する。
 - WebSocket の close code は参考情報（正常 1000、それ以外 1002/1008 等）で、受信側は理由の判断に使わない。
 
@@ -460,7 +460,7 @@ SAS は6桁（100万通り）しかない。もし一方が**相手の使い捨�
           └─────────────┘
                  │ hello 正常 → e_m 生成、hello_ack 送信
                  ▼
-          ┌─────────────┐  10秒 / 正規形違い / commit 不一致 / 全ゼロ DH
+          ┌─────────────┐  10秒 / 形式違い / commit 不一致 / 全ゼロ DH
           │ WAIT_REVEAL │ ───────────────────────▶ CLOSED（何も送らない）
           └─────────────┘
                  │ reveal 正常 → 鍵・SAS 導出
@@ -556,7 +556,7 @@ macId  = hex(SHA-256(s_m.pub)[0..8]) = 19bd195f8fa9ecb9
 {"type":"hello_ack","v":1,"name":"MacBook Pro","os":"macos","id":"19bd195f8fa9ecb9","s":"ew1H2TQn+DERYHgcfHM/2J+IlwrvSQ2KoO4ZpMuKGxQ=","e":"/y7kVgHsG2cxDHeQQEWFrmlzMe7hwfjPJBlzHB//Pms="}
 ```
 
-③ reveal（119 バイト、正規形）:
+③ reveal（119 バイト。このテキストは `th` に入らない）:
 
 ```
 {"type":"reveal","s":"e06Qm75//kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3PxM=","e":"D6poTtKIZ7l/Smot7l34zpdOdrcBjj8iocTPJnhXDyA="}
@@ -570,10 +570,10 @@ es    = 1fdc192faa0212a9aae7bb4f41b580227fd5ad3e5d777faae230dfe973f3e805
 se    = b21afd23cc289c5c693adc6d9c7198657e590320fa4dd7a0aaf606e441a2ea46
 ikm   = ee || es || se   (96 バイト)
 salt  = 52656d6f4465636b2f7631                      ("RemoDeck/v1")
-th    = 7860a16d2fcf6af5c2e8e0ac3c4923af08f2cb0ef4bfe09971b47c219dc97c83
-k_i2r = df8da4d4dc4bba8327dffe9b1a18ae3f9cd3daa418cfb91068a4056acb299080
-k_r2i = b23241ba452008f64aca56733240f00321bbe20bea6f96e53df855f7d7b1f576
-sas_raw = 22f99a99  → uint32 = 586783385 → mod 1000000 = 783385 → sas = "783385"
+th    = 6287f5a527e7c8d367d3b6e77e847d231f1f7f68c79fb99d55a3a58c5282366b   // SHA-256(hello || hello_ack || s_i.pub || e_i.pub)
+k_i2r = 0aba982d3ce36a999ccea2da874d7993975ab92674ee075503b6c063e66d583a
+k_r2i = 3073a125dc6638635f195017787968d444c8410103a0083defa23bb553e91900
+sas_raw = b47b1d04  → uint32 = 3027967236 → mod 1000000 = 967236 → sas = "967236"
 ```
 
 ### 9.4 フレーム
@@ -583,8 +583,8 @@ sas_raw = 22f99a99  → uint32 = 586783385 → mod 1000000 = 783385 → sas = "7
 ```
 nonce = 000000000000000000000000
 frame = 0000000000000000                                   ← counter
-        28b27d32d31844b215cea5a02973c9e740b1               ← ciphertext (18 B)
-        1d9a71e67ebe3652f71d2de5bbdb6a6a                   ← tag (16 B)
+        b2fe527664ca2d2e756f173e2a8cb7a6c588               ← ciphertext (18 B)
+        9698fc3956fba0d6b5de7a73b63d47b6                   ← tag (16 B)
 ```
 
 Mac → iPhone、counter 0、鍵 `k_r2i`、平文 `{"type":"pair_result","approved":true,"reason":null}`（52 バイト）→ フレーム 76 バイト:
@@ -592,10 +592,10 @@ Mac → iPhone、counter 0、鍵 `k_r2i`、平文 `{"type":"pair_result","approv
 ```
 nonce = 000000000000000000000000
 frame = 0000000000000000                                   ← counter
-        70dcd3f87bc0cb57079c140a54eb86c654c96bfc13ab8586    ← ciphertext (52 B)
-        018fef21c6c9567448b35a885126018038969722a74bbb87
-        c66cf154
-        fff2ff50692b6401da5cdb47bf69a47e                    ← tag (16 B)
+        e4422b37ff8ace02b79aef790818e4ccf6b848922b6aabb7    ← ciphertext (52 B)
+        1c468f8f1171214dd5d4e3e0212a0bf60001e396a5c113c9
+        f69c6cb7
+        3f7e5800082a045afd7cde28d0be589c                    ← tag (16 B)
 ```
 
 ---
