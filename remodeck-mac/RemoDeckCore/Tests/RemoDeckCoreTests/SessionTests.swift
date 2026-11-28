@@ -441,6 +441,23 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(arbiter.activeDeviceName, "iPhone A")
     }
 
+    func test_appLevelPingBeforeConnectedIsProtocolError() throws {
+        // §6.2/§8.2: only WebSocket-level ping is allowed before `connected`.
+        let s = makeSession(); let p = FakePhone(mode: .pair)
+        try handshake(s, p); _ = s.receive(p.confirm())   // AWAIT_APPROVAL
+        let out = s.receive(p.send(.ping))
+        XCTAssertEqual(try p.open(binaries(out)[0]), .error(code: "protocol_error"))
+        XCTAssertEqual(out.last, .close)
+        let pa = FakePhone(name: "iPhone A", mode: .resume); try pairDevice(pa)
+        let pb = FakePhone(name: "iPhone B", mode: .resume); try pairDevice(pb)
+        _ = try connectedResume(pa)
+        let sb = makeSession(); try handshake(sb, pb)
+        _ = try pb.open(binaries(sb.receive(pb.confirm()))[0])   // busy
+        let busyOut = sb.receive(pb.send(.ping))
+        XCTAssertEqual(try pb.open(binaries(busyOut)[0]), .error(code: "protocol_error"))
+        XCTAssertEqual(busyOut.last, .close)
+    }
+
     // MARK: ACTIVE
 
     func test_controlMessageBecomesInput() throws {

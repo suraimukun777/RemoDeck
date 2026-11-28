@@ -423,7 +423,7 @@ SAS は6桁（100万通り）しかない。もし一方が**相手の使い捨�
 
 - `confirm` は最初の暗号化フレームとしてだけ送る（§4.4）。それ以外の位置で受けた Mac は `protocol_error` で切断する。
 - `takeover` は `busy` を受けた後でだけ送れる。
-- それ以外は `connected` を受けた後（ACTIVE 状態）でだけ送れる。ACTIVE より前にそれらを受けた Mac は `protocol_error` で切断する。
+- それ以外は `connected` を受けた後（ACTIVE 状態）でだけ送れる。ACTIVE より前にそれらを受けた Mac は `protocol_error` で切断する。アプリ層の `ping` も同じで、`connected` 前（許可ダイアログ待ち・`busy` 後の `takeover` 待ち）に送ってはならず、受けた Mac は `protocol_error` で切断する（`busy` 中は `takeover` 以外のすべてが切断の理由になる。§4.8）。`connected` 前の生存確認には WebSocket の ping 制御フレーム（いつでも可。Mac が自動で pong を返す）か TCP キープアライブを使う。
 
 | type | フィールド | 意味 |
 |---|---|---|
@@ -457,7 +457,7 @@ SAS は6桁（100万通り）しかない。もし一方が**相手の使い捨�
 
 `key_press.key` と `key_combo.keys[]` に使える名前:
 
-- **1文字**: 長さ1の文字列（例: `"a"`, `"4"`, `"/"`）はその文字のキー。
+- **1文字**: 長さ1の文字列（例: `"a"`, `"4"`, `"/"`）は、**US 配列（ANSI）でその文字をシフトなしで入力する物理キー**を意味する: `a`〜`z`、`0`〜`9`、`` ` `` `-` `=` `[` `]` `\` `;` `'` `,` `.` `/`。大文字（`"A"`）は同じ物理キー（`a`）として扱い、シフトは付かない。シフトで入力する記号（`"!"`、`"?"`、`"@"` など）や US 配列にない文字（`"ä"`、`"あ"` など）はキー名ではなく、不正な値として無視される（§6.2）。Mac の実際のキーボード配列が US 以外でも、送られるのは同じ位置の物理キーなので、出る文字は配列によって変わりうる。**文字列（記号・大文字・日本語を含む）を入力するには `text_input` を使う**。`key_press` / `key_combo` はショートカット（`["cmd","c"]`、`["shift","1"]` など）や特殊キーのためのもの。
 - **特殊キー**（v0.1 の `SPECIAL_KEYS` を継承）:
   `enter`, `tab`, `esc`, `escape`（= `esc`）, `backspace`, `delete`, `space`,
   `up`, `down`, `left`, `right`, `home`, `end`, `page_up`, `page_down`,
@@ -572,6 +572,8 @@ SAS は6桁（100万通り）しかない。もし一方が**相手の使い捨�
                                           │
                                           └─ 通信断 → RECONNECTING（mode=resume で CONNECTING から）
 ```
+
+`connected` を受けるまで（WAIT_FIRST・AWAIT_APPROVAL・BUSY）、iPhone はアプリ層の `ping` を送ってはならない（Mac は `protocol_error` で切断する。§6.2）。生存確認が要るなら WebSocket の ping 制御フレームを使う。
 
 自動再接続の可否（計画B）: 暗号化チャネル内で受けた `denied`（`pair_result` の拒否・タイムアウト・鍵ごとの制限）/ `notPaired` / `takenOver` でだけ自動再接続を止める。平文の失敗（`versionMismatch`・`macIdentityChanged`・`busy_pairing`・`pairing_limited`・`protocol_error`）と切断・タイムアウトでは、理由を表示しつつ `resume` の自動再接続を続ける（§7）。`pair` は自動再試行しない。
 
