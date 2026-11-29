@@ -322,10 +322,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get usageGateTitle => 'Keep Using RemoDeck';
 
   @override
-  String get usageGateBody => 'Watch a short ad to keep using RemoDeck for another 15 minutes, or upgrade to Pro to remove ads for good.';
+  String get usageGateBody => 'Watch a short ad to keep using RemoDeck for another 10 minutes, or upgrade to Pro to remove ads for good.';
 
   @override
-  String get usageGateWatchAd => 'Watch Ad (+15 min)';
+  String get usageGateWatchAd => 'Watch Ad (+10 min)';
 
   @override
   String get usageGateUpgrade => 'Upgrade to Pro (No Ads)';

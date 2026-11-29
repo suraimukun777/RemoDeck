@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Defers the 15-minute ad gate until the finger lifts from the trackpad.
+/// Defers the 10-minute ad gate until the finger lifts from the trackpad.
 class UsageGate {
   UsageGate({
     required this.touching,

@@ -716,13 +716,13 @@ abstract class AppLocalizations {
   /// No description provided for @usageGateBody.
   ///
   /// In ja, this message translates to:
-  /// **'短い広告を見ると、さらに 15 分使えます。Pro にすると広告は表示されなくなります。'**
+  /// **'短い広告を見ると、さらに 10 分使えます。Pro にすると広告は表示されなくなります。'**
   String get usageGateBody;
 
   /// No description provided for @usageGateWatchAd.
   ///
   /// In ja, this message translates to:
-  /// **'広告を見る（+15 分）'**
+  /// **'広告を見る（+10 分）'**
   String get usageGateWatchAd;
 
   /// No description provided for @usageGateUpgrade.

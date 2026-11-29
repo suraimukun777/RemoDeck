@@ -11,7 +11,7 @@ abstract class UsageClock {
   void resumeUsageTimer();
 }
 
-/// Free-tier rules: the 15-minute usage timer counts only while connected
+/// Free-tier rules: the 10-minute usage timer counts only while connected
 /// and in the foreground, and an upgrade started from the usage gate can never
 /// leave the gate bypassed.
 class FreeTierController {

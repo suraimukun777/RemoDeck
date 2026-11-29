@@ -16,6 +16,7 @@ import 'package:remodeck/services/ad_service.dart';
 import 'package:remodeck/services/free_tier_controller.dart';
 import 'package:remodeck/screens/connect_screen.dart';
 import 'package:remodeck/screens/control_screen.dart';
+import 'package:remodeck/widgets/banner_slot.dart';
 import 'package:remodeck/widgets/session_listener.dart';
 import 'package:remodeck/screens/settings_screen.dart';
 import 'package:remodeck/services/usage_gate.dart';
@@ -184,7 +185,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
   }
 
   void _onSessionStatus(SessionStatus status) {
-    // The 15-minute usage timer counts only while connected (non-Pro).
+    // The 10-minute usage timer counts only while connected (non-Pro).
     _freeTier.onSessionState(status.state);
     switch (status.state) {
       case SessionState.connected:
@@ -204,7 +205,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
   final navigatorKey = GlobalKey<NavigatorState>();
   BuildContext? _gateDialogContext;
 
-  /// Every 15 minutes (free tier): watch a short ad or upgrade to Pro.
+  /// Every 10 minutes (free tier): watch a short ad or upgrade to Pro.
   void _showUsageTimerDialog() {
     if (_proService.isPro || _usageGateShowing) return;
     final context = navigatorKey.currentContext;
@@ -289,6 +290,15 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
       darkTheme: _darkTheme,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      // Free tier: a banner under every screen (gone once Pro).
+      builder:
+          (context, child) =>
+              _adService == null || child == null
+                  ? child ?? const SizedBox.shrink()
+                  : BannerSlot(
+                    adUnitId: AdService.bannerAdUnitId,
+                    child: child,
+                  ),
       home: SessionListener(
         session: _session,
         child:

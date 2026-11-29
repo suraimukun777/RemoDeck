@@ -46,6 +46,16 @@ class AdService implements UsageClock {
   /// The AdMob "App open" ad unit for iOS. Empty = no open ad in release.
   static const _appOpenIosId = 'ca-app-pub-2763721533442169/8141628055';
 
+  /// Bottom banner shown on every screen of the free tier.
+  static String get bannerAdUnitId {
+    if (_testAds) {
+      return Platform.isIOS
+          ? 'ca-app-pub-3940256099942544/2934735716'
+          : 'ca-app-pub-3940256099942544/6300978111';
+    }
+    return Platform.isIOS ? 'ca-app-pub-2763721533442169/7156296551' : '';
+  }
+
   final launchPolicy = LaunchAdPolicy()..start();
   AppOpenAd? _appOpenAd;
   DateTime? _appOpenLoadedAt;
@@ -119,7 +129,7 @@ class AdService implements UsageClock {
   final _timerExpiredController = StreamController<void>.broadcast();
   Stream<void> get onTimerExpired => _timerExpiredController.stream;
 
-  static const usageDuration = Duration(minutes: 15);
+  static const usageDuration = Duration(minutes: 10);
 
   Future<void> initialize() async {
     try {
@@ -181,7 +191,7 @@ class AdService implements UsageClock {
     return completer.future;
   }
 
-  /// Start (or restart) the 15-minute usage timer from the full duration.
+  /// Start (or restart) the 10-minute usage timer from the full duration.
   /// [running] false arms it paused until [resumeUsageTimer].
   @override
   void startUsageTimer({bool running = true}) =>

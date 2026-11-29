@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:remodeck/l10n/messages.dart';
 import 'package:remodeck/theme.dart';
 
-/// Free tier: every 15 minutes, watch a short ad or upgrade to Pro.
+/// Free tier: every 10 minutes, watch a short ad or upgrade to Pro.
 class UsageTimerDialog extends StatelessWidget {
   final VoidCallback onWatchAd;
   final VoidCallback onUpgradePro;

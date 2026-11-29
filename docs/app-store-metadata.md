@@ -46,7 +46,7 @@ RemoDeck は、iPhone を Mac のトラックパッドとキーボードにす�
 ・新しい iPhone をつなぐときは、必ず Mac での許可が必要です
 
 ■ 料金
-すべての機能を無料で使えます。無料版では15分ごとに短い広告が表示されます。
+すべての機能を無料で使えます。無料版では画面の下に広告が表示され、10分ごとと起動時に短い全画面広告が表示されます。
 RemoDeck Pro（買い切り）で広告が表示されなくなります。
 
 ■ 必要なもの
@@ -80,7 +80,7 @@ PRIVATE BY DESIGN
 • A new iPhone can only connect after you approve it on the Mac
 
 PRICING
-Every feature is free. The free version shows a short ad every 15 minutes.
+Every feature is free. The free version shows a banner ad, plus a short full-screen ad every 10 minutes and when you open the app.
 RemoDeck Pro (one-time purchase) removes ads.
 
 REQUIREMENTS
@@ -103,13 +103,13 @@ Steps:
 1) Open RemoDeck on the Mac (menu bar) and grant Accessibility permission when asked.
 2) Open RemoDeck on the iPhone and tap the Mac in "Nearby Macs".
 3) Confirm the 6-digit code matches and click "Allow" on the Mac.
-Free users see a choice every 15 minutes of connected use: watch a short ad or buy RemoDeck Pro (removes ads).
+Free users see a banner ad at the bottom, a full-screen app-open ad when opening the app, and every 10 minutes of connected use a choice: watch a short ad or buy RemoDeck Pro (removes all ads).
 No account or login is required.
 
 本アプリは同じ Wi-Fi 上の Mac 用コンパニオンアプリ（無料）と組み合わせて使います。
 ダウンロード: https://remodeck.vercel.app/#download
 手順: 1) Mac で RemoDeck を起動しアクセシビリティを許可 2) iPhone で一覧の Mac をタップ 3) 6桁のコードを確認して Mac で「許可」
-無料版は接続中15分ごとに「短い広告を見る／Pro を購入」の選択が表示されます。
+無料版は画面下にバナー広告、起動時に全画面広告、接続中10分ごとに「短い広告を見る／Pro を購入」の選択が表示されます。
 ```
 
 ## Store-claim checklist (verify each on device before submission)
@@ -123,7 +123,7 @@ No account or login is required.
 - [ ] Media: play/pause, next/prev, volume
 - [ ] Clipboard send iPhone → Mac
 - [ ] Light / dark / follow system
-- [ ] Ad choice every 15 min of connected use; Pro removes it
+- [ ] Banner always; app-open ad on launch; ad choice every 10 min of connected use; Pro removes all
 
 ## Export compliance (decided 2026-11-29)
 

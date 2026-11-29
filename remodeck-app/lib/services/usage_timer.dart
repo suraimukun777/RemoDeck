@@ -1,7 +1,7 @@
 import 'dart:async';
 
 /// A countdown that can be paused and resumed without losing remaining time.
-/// Used for the free-tier 15-minute gate, which counts only while connected.
+/// Used for the free-tier 10-minute gate, which counts only while connected.
 class UsageTimer {
   UsageTimer(this.duration, this.onExpired, {DateTime Function()? now})
     : _now = now ?? DateTime.now,
