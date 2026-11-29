@@ -46,7 +46,7 @@ RemoDeck はiPhone を Mac のトラックパッドとキーボードにする�
 ・新しい iPhone をつなぐときは必ず Mac での許可が必要です
 
 ■ 料金
-すべての機能を無料で使えます。無料版では画面の下に広告が表示され、10分ごとと起動時に短い全画面広告が表示されます。
+すべての機能を無料で使えます。無料版では画面の下に広告が表示され、接続中10分ごとと起動時に短い全画面広告が表示されます。
 RemoDeck Pro（買い切り）で広告が表示されなくなります。
 
 ■ 必要なもの
@@ -80,7 +80,7 @@ PRIVATE BY DESIGN
 • A new iPhone can only connect after you approve it on the Mac
 
 PRICING
-Every feature is free. The free version shows a banner ad, plus a short full-screen ad every 10 minutes and when you open the app.
+Every feature is free. The free version shows a banner ad, plus a short full-screen ad every 10 minutes of connected use and when you open the app.
 RemoDeck Pro (one-time purchase) removes ads.
 
 REQUIREMENTS
