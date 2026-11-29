@@ -276,16 +276,15 @@ void main() {
     expect(find.text('Clipboard'), findsOneWidget);
   });
 
-  testWidgets('tap on trackpad closes the keyboard without clicking', (t) async {
+  testWidgets('tap on trackpad clicks and keeps the keyboard open', (t) async {
     await pump(t);
     await t.tap(find.byKey(const Key('action_keyboard')));
     await t.pumpAndSettle();
-    expect(find.byKey(const Key('live_input')), findsOneWidget);
     session.sent.clear();
     await t.tapAt(const Offset(150, 150));
     await t.pump(const Duration(milliseconds: 500));
-    expect(find.byKey(const Key('live_input')), findsNothing);
-    expect(session.sent.where((m) => m['type'] == 'mouse_click'), isEmpty);
+    expect(find.byKey(const Key('live_input')), findsOneWidget);
+    expect(session.sent.where((m) => m['type'] == 'mouse_click'), hasLength(1));
   });
 
   testWidgets('tap on trackpad clicks when keyboard is closed', (t) async {
