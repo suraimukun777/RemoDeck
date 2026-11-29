@@ -11,6 +11,7 @@ import '../services/remote_session.dart';
 import '../services/session_supervisor.dart' show kLocalNetworkExplainedKey;
 import '../l10n/messages.dart';
 import '../theme.dart';
+import '../widgets/swipe_to_delete.dart';
 import 'pairing_screen.dart';
 
 /// Example shown in the manual-entry field (not translated).
@@ -295,7 +296,7 @@ class _ConnectFlowState extends State<ConnectFlow> {
   Widget _row(DiscoveredMac m) {
     final l = AppLocalizations.of(context);
     final blocked = m.versionMismatch;
-    return ListTile(
+    final tile = ListTile(
       enabled: !blocked,
       leading: const Icon(Icons.desktop_mac),
       title: Text(
@@ -313,6 +314,22 @@ class _ConnectFlowState extends State<ConnectFlow> {
       ),
       onTap: blocked ? null : () => _connectTo(m.endpoint),
     );
+    final id = m.endpoint.id;
+    if (!m.isPaired || id == null) return tile;
+    return SwipeToDelete(
+      key: ValueKey('swipe_$id'),
+      buttonKey: Key('delete_mac_$id'),
+      label: l.delete,
+      onDelete: () => _forget(id),
+      child: tile,
+    );
+  }
+
+  /// Swipe-to-delete on a paired row: forget the pairing (the next connect
+  /// asks for approval on the Mac again).
+  Future<void> _forget(String id) async {
+    await widget.session.forget(id);
+    widget.discovery.refresh();
   }
 }
 

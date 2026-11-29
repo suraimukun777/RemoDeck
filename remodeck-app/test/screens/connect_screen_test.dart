@@ -66,6 +66,13 @@ class FakeSession implements RemoteSession {
     emit(SessionStatus.idle);
   }
 
+  PairedMacStore? store;
+  @override
+  Future<void> forget(String macId) async {
+    calls.add('forget');
+    await store?.remove(macId);
+  }
+
   @override
   noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -105,7 +112,8 @@ void main() {
 
   Future<void> pumpFlow(WidgetTester t) async {
     await t.pumpWidget(
-      harness(SessionListener(
+      harness(
+        SessionListener(
           session: session,
           child: ConnectFlow(
             session: session,
@@ -166,6 +174,70 @@ void main() {
     await t.tap(find.text('Old'));
     await t.pump();
     expect(session.calls, isEmpty);
+  });
+
+  group('swipe to delete', () {
+    Future<void> pairedStudio(WidgetTester t) async {
+      session.store = store;
+      await t.runAsync(
+        () => store.save(
+          PairedMac(
+            id: idA,
+            name: 'Studio',
+            publicKey: List.filled(32, 1),
+            pairedAt: DateTime.utc(2026),
+          ),
+        ),
+      );
+      await pumpFlow(t);
+      await found(t, ep('Studio'));
+    }
+
+    testWidgets('swipe left reveals delete; tapping it forgets the pairing', (
+      t,
+    ) async {
+      await pairedStudio(t);
+      expect(find.text(ja.delete), findsNothing);
+      await t.drag(find.text('Studio'), const Offset(-200, 0));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text(ja.delete), findsOneWidget);
+      await t.tap(find.byKey(const Key('delete_mac_$idA')));
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await t.pump();
+      expect(session.calls, ['forget']);
+      expect(await t.runAsync(() => store.byId(idA)), isNull);
+      expect(find.text(ja.tapToConnect), findsOneWidget);
+    });
+
+    testWidgets('tap while open closes the row without connecting', (t) async {
+      await pairedStudio(t);
+      await t.drag(find.text('Studio'), const Offset(-200, 0));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+      await t.tap(find.text('Studio'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+      expect(session.calls, isEmpty);
+      expect(find.text(ja.delete), findsNothing);
+    });
+
+    testWidgets('small swipe snaps back; unpaired rows have no delete', (
+      t,
+    ) async {
+      await pairedStudio(t);
+      await found(t, ep('Air', id: '0123456789abcdef'));
+      await t.drag(find.text('Studio'), const Offset(-20, 0));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text(ja.delete), findsNothing);
+      await t.drag(find.text('Air'), const Offset(-200, 0));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text(ja.delete), findsNothing);
+    });
   });
 
   testWidgets('paired mac tap resumes', (t) async {
@@ -269,7 +341,10 @@ void main() {
     await settle(t);
     await t.enterText(find.byType(TextField), '192.168.1.5:8765');
     final button = t.widget<FilledButton>(
-      find.ancestor(of: find.text(ja.connect), matching: find.byType(FilledButton)),
+      find.ancestor(
+        of: find.text(ja.connect),
+        matching: find.byType(FilledButton),
+      ),
     );
     button.onPressed!();
     button.onPressed!();
@@ -345,7 +420,9 @@ void main() {
   testWidgets('two busy emissions in one frame open one dialog', (t) async {
     await pumpFlow(t);
     const busy = SessionStatus(
-        state: SessionState.connecting, busyHolder: 'Pixel');
+      state: SessionState.connecting,
+      busyHolder: 'Pixel',
+    );
     session.emit(busy);
     session.emit(busy);
     await t.pump();
@@ -353,15 +430,22 @@ void main() {
     expect(find.byType(AlertDialog), findsOneWidget);
   });
 
-  testWidgets('macIdentityChanged while reconnecting shows a banner', (t) async {
+  testWidgets('macIdentityChanged while reconnecting shows a banner', (
+    t,
+  ) async {
     await pumpFlow(t);
-    session.emit(const SessionStatus(
+    session.emit(
+      const SessionStatus(
         state: SessionState.reconnecting,
-        failure: SessionFailure.macIdentityChanged));
+        failure: SessionFailure.macIdentityChanged,
+      ),
+    );
     await t.pump();
     await t.pump();
-    expect(find.text(failureMessage(ja, SessionFailure.macIdentityChanged)),
-        findsOneWidget);
+    expect(
+      find.text(failureMessage(ja, SessionFailure.macIdentityChanged)),
+      findsOneWidget,
+    );
     expect(find.byType(MaterialBanner), findsOneWidget);
   });
 
