@@ -50,21 +50,24 @@ void main() {
     // Field is reset; the reset value and a fresh composition produce nothing
     // more, so re-selecting candidates cannot double-send.
     out.addAll(d.onChanged(d.resetValue));
-    out.addAll(d.onChanged(
-        v('$sに', composing: const TextRange(start: 1, end: 2))));
+    out.addAll(
+      d.onChanged(v('$sに', composing: const TextRange(start: 1, end: 2))),
+    );
     expect(out, [const TextOut('日本')]);
   });
 
   test('composition cancelled back to sentinel emits nothing', () {
     expect(
-        d.onChanged(v('$sあ', composing: const TextRange(start: 1, end: 2))),
-        isEmpty);
+      d.onChanged(v('$sあ', composing: const TextRange(start: 1, end: 2))),
+      isEmpty,
+    );
     expect(d.onChanged(v(s)), isEmpty);
   });
 
   test('pasted multi-char text is sent once', () {
-    expect(d.onChanged(v('${s}hello, 世界 👍🏽')),
-        [const TextOut('hello, 世界 👍🏽')]);
+    expect(d.onChanged(v('${s}hello, 世界 👍🏽')), [
+      const TextOut('hello, 世界 👍🏽'),
+    ]);
   });
 
   test('text typed before the sentinel is still sent (sentinel kept)', () {
@@ -77,7 +80,9 @@ void main() {
 
   test('selection-only change emits nothing but is reset', () {
     const val = TextEditingValue(
-        text: s, selection: TextSelection.collapsed(offset: 0));
+      text: s,
+      selection: TextSelection.collapsed(offset: 0),
+    );
     expect(d.onChanged(val), isEmpty);
     expect(d.needsReset(val), isTrue);
   });

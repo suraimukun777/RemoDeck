@@ -129,15 +129,12 @@ class _MediaSheetState extends State<MediaSheet> {
         },
         color: isPrimary ? _c.primary : _c.text,
         style: IconButton.styleFrom(
-          backgroundColor: isPrimary
-              ? _c.primary.withValues(alpha: 0.15)
-              : _c.surface,
+          backgroundColor:
+              isPrimary ? _c.primary.withValues(alpha: 0.15) : _c.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(size / 2),
             side: BorderSide(
-              color: isPrimary
-                  ? _c.primary.withValues(alpha: 0.3)
-                  : _c.border,
+              color: isPrimary ? _c.primary.withValues(alpha: 0.3) : _c.border,
             ),
           ),
         ),

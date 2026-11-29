@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remodeck/models/message.dart';
@@ -89,5 +92,56 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     expect(sent.last.type, 'mouse_up');
     await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  Future<List<Map<String, dynamic>>> twoFingerDragDown(
+    WidgetTester tester, {
+    ValueListenable<bool>? invert,
+  }) async {
+    final sent = <Map<String, dynamic>>[];
+    await tester.pumpWidget(
+      harness(
+        Scaffold(
+          body: Trackpad(
+            onMessage:
+                (m) => sent.add(jsonDecode(m.toJson()) as Map<String, dynamic>),
+            invertScroll: invert,
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 40)),
+    );
+    final a = await tester.startGesture(const Offset(100, 100), pointer: 1);
+    final b = await tester.startGesture(const Offset(160, 100), pointer: 2);
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+      await a.moveBy(const Offset(0, 12));
+      await b.moveBy(const Offset(0, 12));
+    }
+    await a.up();
+    await b.up();
+    await tester.pump(const Duration(milliseconds: 500));
+    return sent.where((m) => m['type'] == 'scroll').toList();
+  }
+
+  testWidgets('natural scrolling by default: fingers down -> positive dy', (
+    tester,
+  ) async {
+    final scrolls = await twoFingerDragDown(tester);
+    expect(scrolls, isNotEmpty);
+    expect(scrolls.every((m) => (m['dy'] as num) > 0), isTrue);
+  });
+
+  testWidgets('reverse switch flips the scroll direction', (tester) async {
+    final scrolls = await twoFingerDragDown(
+      tester,
+      invert: ValueNotifier(true),
+    );
+    expect(scrolls, isNotEmpty);
+    expect(scrolls.every((m) => (m['dy'] as num) < 0), isTrue);
   });
 }

@@ -48,13 +48,16 @@ void main() {
     t.view.physicalSize = const Size(375 * 3, 800 * 3);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
-    await t.pumpWidget(harness(ControlScreen(
-        session: session,
-        settings: settings,
-        onOpenSettings: () {},
-        trackpadTouching: ValueNotifier(false),
+    await t.pumpWidget(
+      harness(
+        ControlScreen(
+          session: session,
+          settings: settings,
+          onOpenSettings: () {},
+          trackpadTouching: ValueNotifier(false),
+        ),
       ),
-    ));
+    );
   }
 
   testWidgets('only L and R click buttons exist', (t) async {
@@ -89,7 +92,10 @@ void main() {
     await t.tap(find.byKey(const Key('action_shortcuts')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('shortcut_copy')));
-    expect(session.sent.last, {'type': 'key_combo', 'keys': ['cmd', 'c']});
+    expect(session.sent.last, {
+      'type': 'key_combo',
+      'keys': ['cmd', 'c'],
+    });
     await t.ensureVisible(find.byKey(const Key('shortcut_mission_control')));
     await t.pump();
     await t.tap(find.byKey(const Key('shortcut_mission_control')));
@@ -97,13 +103,19 @@ void main() {
     await t.ensureVisible(find.byKey(const Key('shortcut_desktop_left')));
     await t.pump();
     await t.tap(find.byKey(const Key('shortcut_desktop_left')));
-    expect(session.sent.last, {'type': 'key_combo', 'keys': ['ctrl', 'left']});
+    expect(session.sent.last, {
+      'type': 'key_combo',
+      'keys': ['ctrl', 'left'],
+    });
   });
 
   testWidgets('windows mac os uses ctrl', (t) async {
     await pump(t);
     session.cur = const SessionStatus(
-        state: SessionState.connected, macName: 'PC', macOs: 'windows');
+      state: SessionState.connected,
+      macName: 'PC',
+      macOs: 'windows',
+    );
     session.ctl.add(session.cur);
     await t.pump();
     await t.tap(find.byKey(const Key('action_shortcuts')));
@@ -138,8 +150,9 @@ void main() {
     expect(after, closeTo(before * 2, 0.001));
   });
 
-  testWidgets('keyboard button toggles the live keyboard; trackpad stays',
-      (t) async {
+  testWidgets('keyboard button toggles the live keyboard; trackpad stays', (
+    t,
+  ) async {
     await pump(t);
     expect(find.byKey(const Key('live_input')), findsNothing);
     final fullHeight = t.getSize(find.byType(Trackpad)).height;
@@ -156,10 +169,12 @@ void main() {
     expect(shrunk, greaterThan(120), reason: 'trackpad still usable');
     expect(t.takeException(), isNull);
 
-    t.testTextInput.updateEditingValue(const TextEditingValue(
-      text: '\u200Bx',
-      selection: TextSelection.collapsed(offset: 2),
-    ));
+    t.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '\u200Bx',
+        selection: TextSelection.collapsed(offset: 2),
+      ),
+    );
     await t.pump();
     expect(session.sent.last, {'type': 'text_input', 'text': 'x'});
 
@@ -173,19 +188,24 @@ void main() {
     await pump(t);
     expect(find.text(ja.accessibilityBanner), findsNothing);
     session.cur = const SessionStatus(
-        state: SessionState.connected, macPermissionMissing: true);
+      state: SessionState.connected,
+      macPermissionMissing: true,
+    );
     session.ctl.add(session.cur);
     await t.pump();
     expect(find.text(ja.accessibilityBanner), findsOneWidget);
   });
 
-  testWidgets('reconnect banner: label, failure reason, choose-Mac button',
-      (t) async {
+  testWidgets('reconnect banner: label, failure reason, choose-Mac button', (
+    t,
+  ) async {
     await pump(t);
     expect(find.byKey(const Key('reconnect_banner')), findsNothing);
 
     session.cur = const SessionStatus(
-        state: SessionState.reconnecting, macName: 'Studio');
+      state: SessionState.reconnecting,
+      macName: 'Studio',
+    );
     session.ctl.add(session.cur);
     await t.pump();
     expect(find.byKey(const Key('reconnect_banner')), findsOneWidget);
@@ -193,9 +213,10 @@ void main() {
     expect(find.text(ja.failureUnreachable), findsNothing);
 
     session.cur = const SessionStatus(
-        state: SessionState.reconnecting,
-        macName: 'Studio',
-        failure: SessionFailure.unreachable);
+      state: SessionState.reconnecting,
+      macName: 'Studio',
+      failure: SessionFailure.unreachable,
+    );
     session.ctl.add(session.cur);
     await t.pump();
     await t.pump();
@@ -206,7 +227,9 @@ void main() {
     expect(session.disconnects, 1);
 
     session.cur = const SessionStatus(
-        state: SessionState.connected, macName: 'Studio');
+      state: SessionState.connected,
+      macName: 'Studio',
+    );
     session.ctl.add(session.cur);
     await t.pump();
     expect(find.byKey(const Key('reconnect_banner')), findsNothing);
@@ -215,7 +238,9 @@ void main() {
   testWidgets('reconnect banner also shows while connecting', (t) async {
     await pump(t);
     session.cur = const SessionStatus(
-        state: SessionState.connecting, macName: 'Studio');
+      state: SessionState.connecting,
+      macName: 'Studio',
+    );
     session.ctl.add(session.cur);
     await t.pump();
     expect(find.byKey(const Key('reconnect_banner')), findsOneWidget);
@@ -227,18 +252,23 @@ void main() {
     settings = SettingsStore(await SharedPreferences.getInstance());
     session = FakeSession();
     final showControl = ValueNotifier(true);
-    await t.pumpWidget(harness(ValueListenableBuilder<bool>(
-        valueListenable: showControl,
-        builder: (_, v, __) => v
-            ? ControlScreen(
-                session: session,
-                settings: settings,
-                onOpenSettings: () {},
-                trackpadTouching: ValueNotifier(false),
-              )
-            : const Scaffold(body: Text('connect')),
+    await t.pumpWidget(
+      harness(
+        ValueListenableBuilder<bool>(
+          valueListenable: showControl,
+          builder:
+              (_, v, __) =>
+                  v
+                      ? ControlScreen(
+                        session: session,
+                        settings: settings,
+                        onOpenSettings: () {},
+                        trackpadTouching: ValueNotifier(false),
+                      )
+                      : const Scaffold(body: Text('connect')),
+        ),
       ),
-    ));
+    );
     await t.tap(find.byKey(const Key('action_shortcuts')));
     await t.pumpAndSettle();
     expect(find.text('コピー'), findsOneWidget);
@@ -248,29 +278,33 @@ void main() {
     expect(find.text('connect'), findsOneWidget);
   });
 
-  testWidgets('connection dot and sheet barrier have localized semantics', (
-    t,
-  ) async {
-    final handle = t.ensureSemantics();
-    await pump(t);
-    expect(find.bySemanticsLabel(ja.connectionConnected), findsOneWidget);
-    await t.tap(find.byKey(const Key('action_media')));
-    await t.pumpAndSettle();
-    expect(find.bySemanticsLabel(ja.closeSheet), findsOneWidget);
-    handle.dispose();
-  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+  testWidgets(
+    'connection dot and sheet barrier have localized semantics',
+    (t) async {
+      final handle = t.ensureSemantics();
+      await pump(t);
+      expect(find.bySemanticsLabel(ja.connectionConnected), findsOneWidget);
+      await t.tap(find.byKey(const Key('action_media')));
+      await t.pumpAndSettle();
+      expect(find.bySemanticsLabel(ja.closeSheet), findsOneWidget);
+      handle.dispose();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
 
   testWidgets('English locale shows English labels', (t) async {
     await pump(t);
-    await t.pumpWidget(harness(
-      ControlScreen(
-        session: session,
-        settings: settings,
-        onOpenSettings: () {},
-        trackpadTouching: ValueNotifier(false),
+    await t.pumpWidget(
+      harness(
+        ControlScreen(
+          session: session,
+          settings: settings,
+          onOpenSettings: () {},
+          trackpadTouching: ValueNotifier(false),
+        ),
+        locale: const Locale('en'),
       ),
-      locale: const Locale('en'),
-    ));
+    );
     expect(find.text('Keyboard'), findsOneWidget);
     expect(find.text('Shortcuts'), findsOneWidget);
     expect(find.text('Clipboard'), findsOneWidget);
@@ -294,12 +328,15 @@ void main() {
     expect(session.sent.where((m) => m['type'] == 'mouse_click'), hasLength(1));
   });
 
-  testWidgets('moving and L/R buttons still work with keyboard open', (t) async {
+  testWidgets('moving and L/R buttons still work with keyboard open', (
+    t,
+  ) async {
     await pump(t);
     await t.tap(find.byKey(const Key('action_keyboard')));
     await t.pumpAndSettle();
     await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 40)));
+      () => Future<void>.delayed(const Duration(milliseconds: 40)),
+    );
     final g = await t.startGesture(const Offset(150, 150));
     await t.pump(const Duration(milliseconds: 30));
     await g.moveBy(const Offset(10, 0));
@@ -317,7 +354,8 @@ void main() {
 
   group('inline shortcuts panel', () {
     Finder panel() => find.byKey(const Key('shortcuts_panel'));
-    int clicks() => session.sent.where((m) => m['type'] == 'mouse_click').length;
+    int clicks() =>
+        session.sent.where((m) => m['type'] == 'mouse_click').length;
 
     testWidgets('toggle opens/closes; not a modal sheet', (t) async {
       await pump(t);
@@ -355,7 +393,9 @@ void main() {
       expect(find.byKey(const Key('live_input')), findsOneWidget);
     });
 
-    testWidgets('trackpad works while open: tap clicks, panel stays', (t) async {
+    testWidgets('trackpad works while open: tap clicks, panel stays', (
+      t,
+    ) async {
       await pump(t);
       await t.tap(find.byKey(const Key('action_shortcuts')));
       await t.pumpAndSettle();
@@ -365,7 +405,8 @@ void main() {
       expect(clicks(), 1);
       expect(panel(), findsOneWidget);
       await t.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 40)));
+        () => Future<void>.delayed(const Duration(milliseconds: 40)),
+      );
       final g = await t.startGesture(const Offset(150, 150));
       await t.pump(const Duration(milliseconds: 30));
       await g.moveBy(const Offset(30, 0));
@@ -381,7 +422,10 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('shortcut_copy')));
       await t.pump();
-      expect(session.sent.last, {'type': 'key_combo', 'keys': ['cmd', 'c']});
+      expect(session.sent.last, {
+        'type': 'key_combo',
+        'keys': ['cmd', 'c'],
+      });
       expect(panel(), findsOneWidget);
     });
 

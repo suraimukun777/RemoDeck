@@ -17,6 +17,7 @@ abstract class PurchaseGateway {
   /// (the ones worth a SnackBar).
   Stream<PurchaseEvent> get userEvents;
   Future<void> buyPro();
+
   /// True if a previous purchase was restored.
   Future<bool> restorePurchases();
 }

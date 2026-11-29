@@ -51,9 +51,9 @@ class LiveInputDiffer {
   static const maxChunkUnits = 4000;
 
   TextEditingValue get resetValue => const TextEditingValue(
-        text: sentinel,
-        selection: TextSelection.collapsed(offset: 1),
-      );
+    text: sentinel,
+    selection: TextSelection.collapsed(offset: 1),
+  );
 
   static bool _composing(TextEditingValue v) =>
       v.composing.isValid && !v.composing.isCollapsed;

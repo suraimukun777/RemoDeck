@@ -17,8 +17,17 @@ class KeyAccessoryBar extends StatelessWidget {
   /// Canonical modifier order, also the order they are sent in `key_combo`.
   static const modifiers = ['cmd', 'opt', 'ctrl', 'shift'];
   static const keys = [
-    'esc', 'tab', 'cmd', 'opt', 'ctrl', 'shift',
-    'left', 'up', 'down', 'right', 'backspace',
+    'esc',
+    'tab',
+    'cmd',
+    'opt',
+    'ctrl',
+    'shift',
+    'left',
+    'up',
+    'down',
+    'right',
+    'backspace',
   ];
 
   final Set<String> armed;

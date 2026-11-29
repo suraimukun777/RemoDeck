@@ -8,7 +8,10 @@ void main() {
     () => expect(sanitizeDeviceName('Alice iPhone'), 'Alice iPhone'),
   );
   test('strips control and bidi/zero-width/soft hyphen', () {
-    expect(sanitizeDeviceName('A\u0000B\u202EC\u2066D\u200BE­F﻿G\u007F'), 'ABCDEFG');
+    expect(
+      sanitizeDeviceName('A\u0000B\u202EC\u2066D\u200BE­F﻿G\u007F'),
+      'ABCDEFG',
+    );
   });
   test('collapses whitespace runs and trims', () {
     expect(sanitizeDeviceName('  a \t\n b　 c d  '), 'a b c d');

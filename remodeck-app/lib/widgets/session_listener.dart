@@ -73,9 +73,7 @@ class _SessionListenerState extends State<SessionListener> {
       _bannerShown = true;
       m?.showMaterialBanner(
         MaterialBanner(
-          content: Text(
-            failureMessage(l, SessionFailure.macIdentityChanged),
-          ),
+          content: Text(failureMessage(l, SessionFailure.macIdentityChanged)),
           actions: [
             TextButton(
               onPressed: () => m.hideCurrentMaterialBanner(),

@@ -21,7 +21,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get versionMismatchRow => 'Mac app update required';
 
   @override
-  String get nothingFound => 'No Mac running RemoDeck was found on this Wi-Fi. This network may block connections (e.g. work or public Wi-Fi).';
+  String get nothingFound =>
+      'No Mac running RemoDeck was found on this Wi-Fi. This network may block connections (e.g. work or public Wi-Fi).';
 
   @override
   String get manualConnect => 'Connect via QR code or address';
@@ -36,7 +37,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openSettings => 'Open Settings';
 
   @override
-  String get explainLocalNetwork => 'RemoDeck looks for Macs on the same Wi-Fi. When asked about Local Network access next, choose Allow.';
+  String get explainLocalNetwork =>
+      'RemoDeck looks for Macs on the same Wi-Fi. When asked about Local Network access next, choose Allow.';
 
   @override
   String get continueButton => 'Continue';
@@ -83,7 +85,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get failureUnreachable => 'Couldn\'t connect to the Mac. This network may block connections (e.g. work or public Wi-Fi).';
+  String get failureUnreachable =>
+      'Couldn\'t connect to the Mac. This network may block connections (e.g. work or public Wi-Fi).';
 
   @override
   String get failureDenied => 'Declined on the Mac';
@@ -92,25 +95,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get failureTimeout => 'The Mac didn\'t respond';
 
   @override
-  String get failureRateLimited => 'Too many attempts. Please wait a moment and try again.';
+  String get failureRateLimited =>
+      'Too many attempts. Please wait a moment and try again.';
 
   @override
-  String get failureNotPaired => 'This Mac is no longer paired. Please pair again.';
+  String get failureNotPaired =>
+      'This Mac is no longer paired. Please pair again.';
 
   @override
   String get failureVersionMismatch => 'Please update the Mac app';
 
   @override
-  String get failureMacIdentityChanged => 'The Mac\'s identity has changed. Make sure it\'s the same Mac.';
+  String get failureMacIdentityChanged =>
+      'The Mac\'s identity has changed. Make sure it\'s the same Mac.';
 
   @override
   String get failureTakenOver => 'Another device took over the Mac';
 
   @override
-  String get failureMacPermissionMissing => 'Accessibility permission is needed on the Mac';
+  String get failureMacPermissionMissing =>
+      'Accessibility permission is needed on the Mac';
 
   @override
-  String get failureLocalNetworkDenied => 'Local Network access is required. Allow it in Settings.';
+  String get failureLocalNetworkDenied =>
+      'Local Network access is required. Allow it in Settings.';
 
   @override
   String get failureBusyPairing => 'The Mac is confirming another connection';
@@ -119,13 +127,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get failurePairingLimited => 'Please wait a moment and try again';
 
   @override
-  String get failureProtocolError => 'A communication error occurred. Please try again.';
+  String get failureProtocolError =>
+      'A communication error occurred. Please try again.';
 
   @override
-  String get failureStorageFailed => 'Couldn\'t save this Mac\'s info. Please pair again.';
+  String get failureStorageFailed =>
+      'Couldn\'t save this Mac\'s info. Please pair again.';
 
   @override
-  String get failureLocalError => 'Something is wrong on this iPhone. Please restart the app.';
+  String get failureLocalError =>
+      'Something is wrong on this iPhone. Please restart the app.';
 
   @override
   String get keyboard => 'Keyboard';
@@ -254,6 +265,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get haptics => 'Haptic Feedback';
 
   @override
+  String get invertScroll => 'Reverse Scrolling';
+
+  @override
   String get thisIphoneName => 'This iPhone\'s Name';
 
   @override
@@ -322,7 +336,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get usageGateTitle => 'Keep Using RemoDeck';
 
   @override
-  String get usageGateBody => 'Watch a short ad to keep using RemoDeck for another 10 minutes, or upgrade to Pro to remove ads for good.';
+  String get usageGateBody =>
+      'Watch a short ad to keep using RemoDeck for another 10 minutes, or upgrade to Pro to remove ads for good.';
 
   @override
   String get usageGateWatchAd => 'Watch Ad (+10 min)';
@@ -340,5 +355,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get forgetMacConfirm => 'Remove this Mac?';
 
   @override
-  String get clipboardSendHint => 'Your iPhone clipboard is read only when you send.';
+  String get clipboardSendHint =>
+      'Your iPhone clipboard is read only when you send.';
 }

@@ -81,6 +81,7 @@
   "themeDark": "Dark",
   "sensitivity": "Speed",
   "haptics": "Haptic Feedback",
+  "invertScroll": "Reverse Scrolling",
   "thisIphoneName": "This iPhone's Name",
   "save": "Save",
   "deviceNameInvalid": "Enter 1–64 characters",

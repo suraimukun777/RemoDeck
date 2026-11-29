@@ -90,7 +90,8 @@ void main() {
   });
 
   test('unfinished transaction at launch activates Pro silently', () async {
-    final p = purchase(PurchaseStatus.purchased)..pendingCompletePurchase = true;
+    final p = purchase(PurchaseStatus.purchased)
+      ..pendingCompletePurchase = true;
     iap.ctl.add([p]);
     await flush();
     expect(pro.isPro, isTrue);

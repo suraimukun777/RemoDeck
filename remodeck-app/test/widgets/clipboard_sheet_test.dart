@@ -60,7 +60,11 @@ void main() {
     expect(reads, 1);
     expect(sent.single.type, 'clipboard_sync');
     expect(sent.single.text, 'hello mac');
-    expect(find.text('hello mac'), findsOneWidget, reason: 'shows what was sent');
+    expect(
+      find.text('hello mac'),
+      findsOneWidget,
+      reason: 'shows what was sent',
+    );
   });
 
   testWidgets('send with an empty clipboard sends nothing', (t) async {

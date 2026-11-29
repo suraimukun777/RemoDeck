@@ -75,11 +75,17 @@ class _CountingKV extends MemorySecureKV {
 }
 
 void raceTests() {
-  test('concurrent first loadOrCreateKey calls share one key and one write', () async {
-    final kv = _CountingKV();
-    final s = IdentityStore(kv);
-    final r = await Future.wait([s.loadOrCreateKey(), s.loadOrCreateKey()]);
-    expect((await r[0].extractPublicKey()).bytes, (await r[1].extractPublicKey()).bytes);
-    expect(kv.writes, 1);
-  });
+  test(
+    'concurrent first loadOrCreateKey calls share one key and one write',
+    () async {
+      final kv = _CountingKV();
+      final s = IdentityStore(kv);
+      final r = await Future.wait([s.loadOrCreateKey(), s.loadOrCreateKey()]);
+      expect(
+        (await r[0].extractPublicKey()).bytes,
+        (await r[1].extractPublicKey()).bytes,
+      );
+      expect(kv.writes, 1);
+    },
+  );
 }

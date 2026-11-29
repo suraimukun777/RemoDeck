@@ -469,6 +469,8 @@ void main() {
 
       testWidgets('settings (pro, name error)', (t) async {
         await pumpSettings(t, pro: true);
+        await t.ensureVisible(find.byKey(const Key('device_name_save')));
+        await t.pumpAndSettle();
         await t.enterText(find.byKey(const Key('device_name_field')), '');
         await t.tap(find.byKey(const Key('device_name_save')));
         await t.runAsync(

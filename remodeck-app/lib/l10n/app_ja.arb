@@ -89,6 +89,7 @@
   "themeDark": "ダーク",
   "sensitivity": "感度",
   "haptics": "触覚フィードバック",
+  "invertScroll": "スクロールの向きを反転",
   "thisIphoneName": "この iPhone の名前",
   "save": "保存",
   "deviceNameInvalid": "1〜64文字で入力してください",

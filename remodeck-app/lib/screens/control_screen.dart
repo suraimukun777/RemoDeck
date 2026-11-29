@@ -116,6 +116,7 @@ class _ControlScreenState extends State<ControlScreen> {
                       child: Trackpad(
                         onMessage: _send,
                         sensitivity: widget.settings.sensitivity,
+                        invertScroll: widget.settings.invertScroll,
                         touching: widget.trackpadTouching,
                       ),
                     ),

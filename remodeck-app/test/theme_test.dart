@@ -123,11 +123,12 @@ void main() {
         });
       }
     }
-    for (final fill in {
-      'primary': l.primary,
-      'primaryDim': l.primaryDim,
-      'errorFill': l.errorFill,
-    }.entries) {
+    for (final fill
+        in {
+          'primary': l.primary,
+          'primaryDim': l.primaryDim,
+          'errorFill': l.errorFill,
+        }.entries) {
       test('onPrimary on ${fill.key}', () {
         expect(contrast(l.onPrimary, fill.value), greaterThanOrEqualTo(4.5));
       });
@@ -154,10 +155,8 @@ void main() {
         });
       }
     }
-    for (final fill in {
-      'primaryFill': d.primaryFill,
-      'errorFill': d.errorFill,
-    }.entries) {
+    for (final fill
+        in {'primaryFill': d.primaryFill, 'errorFill': d.errorFill}.entries) {
       test('onPrimary on ${fill.key}', () {
         expect(contrast(d.onPrimary, fill.value), greaterThanOrEqualTo(4.5));
       });

@@ -12,6 +12,9 @@ class Trackpad extends StatefulWidget {
   /// Read at send time, so a change applies to the very next move.
   final ValueListenable<double>? sensitivity;
 
+  /// True flips two-finger scrolling; default is natural scrolling.
+  final ValueListenable<bool>? invertScroll;
+
   /// True while at least one finger is on the touch area.
   final ValueNotifier<bool>? touching;
 
@@ -19,6 +22,7 @@ class Trackpad extends StatefulWidget {
     super.key,
     required this.onMessage,
     this.sensitivity,
+    this.invertScroll,
     this.touching,
   });
 
@@ -50,7 +54,6 @@ class _TrackpadState extends State<Trackpad> {
   double _pointerMovedDistance = 0;
   static const _holdDuration = Duration(milliseconds: 300);
   static const _holdMoveThreshold = 8.0; // cancel hold if moved too much
-
 
   @override
   void dispose() {
@@ -84,10 +87,7 @@ class _TrackpadState extends State<Trackpad> {
     if (dx.abs() < _noiseThreshold && dy.abs() < _noiseThreshold) return;
     _lastMoveTime = now;
     final k = widget.sensitivity?.value ?? 1.0;
-    widget.onMessage(RemoDeckMessage.mouseMove(
-      dx * k,
-      dy * k,
-    ));
+    widget.onMessage(RemoDeckMessage.mouseMove(dx * k, dy * k));
   }
 
   void _sendClick(String button) {
@@ -103,10 +103,15 @@ class _TrackpadState extends State<Trackpad> {
     if (now.difference(_lastMoveTime) < _moveInterval) return;
     if (dx.abs() < _noiseThreshold && dy.abs() < _noiseThreshold) return;
     _lastMoveTime = now;
-    widget.onMessage(RemoDeckMessage.scroll(
-      (-dx * 0.5).clamp(-20.0, 20.0),
-      (-dy * 0.5).clamp(-20.0, 20.0),
-    ));
+    // Natural scrolling (macOS default): the content follows the fingers,
+    // so fingers moving down send a positive dy (reveals what is above).
+    final k = (widget.invertScroll?.value ?? false) ? -0.5 : 0.5;
+    widget.onMessage(
+      RemoDeckMessage.scroll(
+        (dx * k).clamp(-20.0, 20.0),
+        (dy * k).clamp(-20.0, 20.0),
+      ),
+    );
   }
 
   void _handleThreeFingerSwipe(double dx, double dy) {
@@ -118,16 +123,20 @@ class _TrackpadState extends State<Trackpad> {
         _threeFingerDx.abs() > _swipeThreshold) {
       _threeFingerFired = true;
       Haptics.medium();
-      widget.onMessage(RemoDeckMessage.keyCombo(
-        _threeFingerDx > 0 ? ['ctrl', 'right'] : ['ctrl', 'left'],
-      ));
+      widget.onMessage(
+        RemoDeckMessage.keyCombo(
+          _threeFingerDx > 0 ? ['ctrl', 'right'] : ['ctrl', 'left'],
+        ),
+      );
     } else if (_threeFingerDy.abs() > _threeFingerDx.abs() &&
         _threeFingerDy.abs() > _swipeThreshold) {
       _threeFingerFired = true;
       Haptics.medium();
-      widget.onMessage(RemoDeckMessage.keyCombo(
-        _threeFingerDy < 0 ? ['ctrl', 'up'] : ['ctrl', 'down'],
-      ));
+      widget.onMessage(
+        RemoDeckMessage.keyCombo(
+          _threeFingerDy < 0 ? ['ctrl', 'up'] : ['ctrl', 'down'],
+        ),
+      );
     }
   }
 
@@ -278,9 +287,10 @@ class _TrackpadState extends State<Trackpad> {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: _c.primary.withValues(
-                alpha: Theme.of(context).brightness == Brightness.dark
-                    ? 0.08
-                    : 0.18,
+                alpha:
+                    Theme.of(context).brightness == Brightness.dark
+                        ? 0.08
+                        : 0.18,
               ),
             ),
           ),

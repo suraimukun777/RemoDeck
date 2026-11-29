@@ -8,7 +8,11 @@ void main() {
   test('usage gate shows immediately when no finger is down', () {
     final touching = ValueNotifier(false);
     var shown = 0;
-    final g = UsageGate(touching: touching, isPro: () => false, show: () => shown++);
+    final g = UsageGate(
+      touching: touching,
+      isPro: () => false,
+      show: () => shown++,
+    );
     g.maybeShowUsageGate();
     expect(shown, 1);
   });
@@ -16,7 +20,11 @@ void main() {
   test('usage gate waits until finger lifts from trackpad', () {
     final touching = ValueNotifier(true);
     var shown = 0;
-    final g = UsageGate(touching: touching, isPro: () => false, show: () => shown++);
+    final g = UsageGate(
+      touching: touching,
+      isPro: () => false,
+      show: () => shown++,
+    );
     g.maybeShowUsageGate();
     g.maybeShowUsageGate(); // duplicate call must not double-show
     expect(shown, 0);
@@ -31,7 +39,11 @@ void main() {
     final touching = ValueNotifier(true);
     var pro = false;
     var shown = 0;
-    final g = UsageGate(touching: touching, isPro: () => pro, show: () => shown++);
+    final g = UsageGate(
+      touching: touching,
+      isPro: () => pro,
+      show: () => shown++,
+    );
     g.maybeShowUsageGate();
     pro = true;
     touching.value = false;
@@ -43,7 +55,11 @@ void main() {
   test('dispose cancels a pending gate', () {
     final touching = ValueNotifier(true);
     var shown = 0;
-    final g = UsageGate(touching: touching, isPro: () => false, show: () => shown++);
+    final g = UsageGate(
+      touching: touching,
+      isPro: () => false,
+      show: () => shown++,
+    );
     g.maybeShowUsageGate();
     g.dispose();
     touching.value = false;

@@ -122,20 +122,23 @@ void main() {
       }
     });
 
-    test('pending (Ask to Buy) restarts the timer and clears the wait', () async {
-      await c.upgradeFromGate();
-      c.onPurchaseEvent(PurchaseEvent.pending);
-      expect(c.awaitingGatePurchase, isFalse);
-      expect(clock.log, ['start(true)']);
-      expect(gates, 0);
+    test(
+      'pending (Ask to Buy) restarts the timer and clears the wait',
+      () async {
+        await c.upgradeFromGate();
+        c.onPurchaseEvent(PurchaseEvent.pending);
+        expect(c.awaitingGatePurchase, isFalse);
+        expect(clock.log, ['start(true)']);
+        expect(gates, 0);
 
-      // Disconnected: armed paused.
-      clock.log.clear();
-      state = SessionState.reconnecting;
-      await c.upgradeFromGate();
-      c.onPurchaseEvent(PurchaseEvent.pending);
-      expect(clock.log, ['start(false)']);
-    });
+        // Disconnected: armed paused.
+        clock.log.clear();
+        state = SessionState.reconnecting;
+        await c.upgradeFromGate();
+        c.onPurchaseEvent(PurchaseEvent.pending);
+        expect(clock.log, ['start(false)']);
+      },
+    );
 
     test('activated clears the wait without a gate', () async {
       await c.upgradeFromGate();

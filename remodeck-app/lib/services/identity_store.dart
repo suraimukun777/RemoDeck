@@ -61,9 +61,12 @@ class IdentityStore {
   /// shared [IdentityStore]. On error the cache is cleared so a later call can retry.
   Future<SimpleKeyPair> loadOrCreateKey() {
     final f = _keyFuture ??= _loadOrCreateKey();
-    f.then((_) {}, onError: (_) {
-      if (identical(_keyFuture, f)) _keyFuture = null;
-    });
+    f.then(
+      (_) {},
+      onError: (_) {
+        if (identical(_keyFuture, f)) _keyFuture = null;
+      },
+    );
     return f;
   }
 

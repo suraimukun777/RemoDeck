@@ -56,12 +56,13 @@ void main() {
     var calls = 0;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (c) async {
-      if (c.method == 'HapticFeedback.vibrate') calls++;
-      return null;
-    });
-    addTearDown(() => TestDefaultBinaryMessengerBinding
-        .instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(SystemChannels.platform, null));
+          if (c.method == 'HapticFeedback.vibrate') calls++;
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
     Haptics.light();
     Haptics.medium();
     Haptics.selection();
@@ -74,5 +75,14 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(calls, 3);
     await s.setHaptics(true);
+  });
+
+  test('reverse scroll defaults off and persists', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final s = SettingsStore(prefs);
+    expect(s.invertScroll.value, isFalse);
+    await s.setInvertScroll(true);
+    expect(SettingsStore(prefs).invertScroll.value, isTrue);
   });
 }

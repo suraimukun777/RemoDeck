@@ -7,6 +7,7 @@ class SettingsStore {
   static const _keyTheme = 'theme_mode';
   static const _keySensitivity = 'mouse_sensitivity';
   static const _keyHaptics = 'haptics';
+  static const _keyInvertScroll = 'invert_scroll';
   static const minSensitivity = 0.5;
   static const maxSensitivity = 3.0;
 
@@ -14,6 +15,7 @@ class SettingsStore {
   final ValueNotifier<ThemeMode> _theme;
   final ValueNotifier<double> _sensitivity;
   final ValueNotifier<bool> _haptics;
+  final ValueNotifier<bool> _invertScroll;
 
   SettingsStore(this._prefs)
     : _theme = ValueNotifier(_readTheme(_prefs)),
@@ -23,7 +25,8 @@ class SettingsStore {
           maxSensitivity,
         ),
       ),
-      _haptics = ValueNotifier(_prefs.getBool(_keyHaptics) ?? true) {
+      _haptics = ValueNotifier(_prefs.getBool(_keyHaptics) ?? true),
+      _invertScroll = ValueNotifier(_prefs.getBool(_keyInvertScroll) ?? false) {
     Haptics.enabled = _haptics.value;
   }
 
@@ -41,6 +44,9 @@ class SettingsStore {
   ValueListenable<ThemeMode> get themeMode => _theme;
   ValueListenable<double> get sensitivity => _sensitivity;
   ValueListenable<bool> get haptics => _haptics;
+
+  /// Off = natural scrolling (content follows the fingers, the Mac default).
+  ValueListenable<bool> get invertScroll => _invertScroll;
 
   Future<void> setThemeMode(ThemeMode mode) {
     _theme.value = mode;
@@ -64,9 +70,15 @@ class SettingsStore {
     return _prefs.setBool(_keyHaptics, on);
   }
 
+  Future<void> setInvertScroll(bool on) {
+    _invertScroll.value = on;
+    return _prefs.setBool(_keyInvertScroll, on);
+  }
+
   void dispose() {
     _theme.dispose();
     _sensitivity.dispose();
     _haptics.dispose();
+    _invertScroll.dispose();
   }
 }

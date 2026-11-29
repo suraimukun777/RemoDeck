@@ -3,10 +3,14 @@ import 'package:remodeck/input/shortcuts.dart';
 
 void main() {
   test('mac shortcuts use cmd, others use ctrl', () {
-    expect(shortcutsFor('macos').firstWhere((s) => s.labelKey == 'copy').keys,
-        ['cmd', 'c']);
-    expect(shortcutsFor('windows').firstWhere((s) => s.labelKey == 'copy').keys,
-        ['ctrl', 'c']);
+    expect(shortcutsFor('macos').firstWhere((s) => s.labelKey == 'copy').keys, [
+      'cmd',
+      'c',
+    ]);
+    expect(
+      shortcutsFor('windows').firstWhere((s) => s.labelKey == 'copy').keys,
+      ['ctrl', 'c'],
+    );
     expect(shortcutsFor(null).first.keys, ['ctrl', 'c']);
   });
 

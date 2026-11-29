@@ -61,32 +61,35 @@ class _ClipboardSheetState extends State<ClipboardSheet> {
       padding: const EdgeInsets.all(16),
       child: ValueListenableBuilder<String?>(
         valueListenable: widget.lastReceived,
-        builder: (context, received, _) => Column(
-        children: [
-          _buildCard(
-            title: _l.phoneToMac,
-            icon: Icons.phone_android,
-            content: _sent ??
-                (_sentEmpty ? _l.clipboardEmpty : _l.clipboardSendHint),
-            isPlaceholder: _sent == null,
-            buttonLabel: _l.sendToMac,
-            buttonIcon: Icons.upload,
-            onButton: _sendToPC,
-          ),
-          const SizedBox(height: 16),
-          _buildCard(
-            title: _l.macToPhone,
-            icon: Icons.computer,
-            content: received?.isNotEmpty == true
-                ? received!
-                : _l.nothingReceived,
-            isPlaceholder: received == null,
-            buttonLabel: _l.copyToPhone,
-            buttonIcon: Icons.download,
-            onButton: _copyToPhone,
-          ),
-        ],
-        ),
+        builder:
+            (context, received, _) => Column(
+              children: [
+                _buildCard(
+                  title: _l.phoneToMac,
+                  icon: Icons.phone_android,
+                  content:
+                      _sent ??
+                      (_sentEmpty ? _l.clipboardEmpty : _l.clipboardSendHint),
+                  isPlaceholder: _sent == null,
+                  buttonLabel: _l.sendToMac,
+                  buttonIcon: Icons.upload,
+                  onButton: _sendToPC,
+                ),
+                const SizedBox(height: 16),
+                _buildCard(
+                  title: _l.macToPhone,
+                  icon: Icons.computer,
+                  content:
+                      received?.isNotEmpty == true
+                          ? received!
+                          : _l.nothingReceived,
+                  isPlaceholder: received == null,
+                  buttonLabel: _l.copyToPhone,
+                  buttonIcon: Icons.download,
+                  onButton: _copyToPhone,
+                ),
+              ],
+            ),
       ),
     );
   }
@@ -117,16 +120,16 @@ class _ClipboardSheetState extends State<ClipboardSheet> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                title,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: _c.text,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
+                  title,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _c.text,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
               ),
             ],
           ),

@@ -80,9 +80,11 @@ class _LiveKeyboardState extends State<LiveKeyboard> {
 
   void _sendKey(String key) {
     final mods = _takeModifiers();
-    widget.onMessage(mods.isEmpty
-        ? RemoDeckMessage.keyPress(key)
-        : RemoDeckMessage.keyCombo([...mods, key]));
+    widget.onMessage(
+      mods.isEmpty
+          ? RemoDeckMessage.keyPress(key)
+          : RemoDeckMessage.keyCombo([...mods, key]),
+    );
   }
 
   void _sendText(String text) {
@@ -140,20 +142,24 @@ class _LiveKeyboardState extends State<LiveKeyboard> {
               // Hidden while the IME shows marked text so the two never overlap.
               ValueListenableBuilder<TextEditingValue>(
                 valueListenable: _controller,
-                builder: (_, v, __) =>
-                    v.composing.isValid && !v.composing.isCollapsed
-                        ? const SizedBox.shrink()
-                        : Padding(
-                            key: const Key('live_hint'),
-                            padding: const EdgeInsets.only(left: 6),
-                            child: Text(
-                              hint,
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: c.textDim, fontSize: 13),
+                builder:
+                    (_, v, __) =>
+                        v.composing.isValid && !v.composing.isCollapsed
+                            ? const SizedBox.shrink()
+                            : Padding(
+                              key: const Key('live_hint'),
+                              padding: const EdgeInsets.only(left: 6),
+                              child: Text(
+                                hint,
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: c.textDim,
+                                  fontSize: 13,
+                                ),
+                              ),
                             ),
-                          ),
               ),
               TextField(
                 key: const Key('live_input'),
@@ -196,9 +202,27 @@ final _alnum = RegExp(r'^[a-z0-9]$');
 const _unshifted = {'`', '-', '=', '[', ']', r'\', ';', "'", ',', '.', '/'};
 
 const _shifted = <String, String>{
-  '~': '`', '!': '1', '@': '2', '#': '3', r'$': '4', '%': '5', '^': '6',
-  '&': '7', '*': '8', '(': '9', ')': '0', '_': '-', '+': '=', '{': '[',
-  '}': ']', '|': r'\', ':': ';', '"': "'", '<': ',', '>': '.', '?': '/',
+  '~': '`',
+  '!': '1',
+  '@': '2',
+  '#': '3',
+  r'$': '4',
+  '%': '5',
+  '^': '6',
+  '&': '7',
+  '*': '8',
+  '(': '9',
+  ')': '0',
+  '_': '-',
+  '+': '=',
+  '{': '[',
+  '}': ']',
+  '|': r'\',
+  ':': ';',
+  '"': "'",
+  '<': ',',
+  '>': '.',
+  '?': '/',
 };
 
 /// Maps one typed character to the US-ANSI key that types it, for use with

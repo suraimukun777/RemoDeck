@@ -9,10 +9,7 @@ class ConnectionIndicator extends StatelessWidget {
 
   const ConnectionIndicator({super.key, required this.status});
 
-  static Color colorFor(
-    SessionState s,
-    RemoDeckColors c,
-  ) => switch (s) {
+  static Color colorFor(SessionState s, RemoDeckColors c) => switch (s) {
     SessionState.connected => c.success,
     SessionState.connecting ||
     SessionState.awaitingApproval ||

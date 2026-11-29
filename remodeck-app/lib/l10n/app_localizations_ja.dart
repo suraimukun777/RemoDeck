@@ -21,7 +21,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get versionMismatchRow => 'Mac アプリの更新が必要です';
 
   @override
-  String get nothingFound => '同じ Wi-Fi で RemoDeck を起動している Mac が見つかりません。この Wi-Fi では接続できない可能性があります（会社・公共の Wi-Fi など）';
+  String get nothingFound =>
+      '同じ Wi-Fi で RemoDeck を起動している Mac が見つかりません。この Wi-Fi では接続できない可能性があります（会社・公共の Wi-Fi など）';
 
   @override
   String get manualConnect => 'QR コード / 手入力で接続';
@@ -36,7 +37,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get openSettings => '設定を開く';
 
   @override
-  String get explainLocalNetwork => '同じ Wi-Fi の Mac を探します。次に表示される『ローカルネットワーク』の確認で『許可』を選んでください';
+  String get explainLocalNetwork =>
+      '同じ Wi-Fi の Mac を探します。次に表示される『ローカルネットワーク』の確認で『許可』を選んでください';
 
   @override
   String get continueButton => '続ける';
@@ -83,7 +85,8 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get failureUnreachable => 'Mac に接続できませんでした。この Wi-Fi では接続できない可能性があります（会社・公共の Wi-Fi など）';
+  String get failureUnreachable =>
+      'Mac に接続できませんでした。この Wi-Fi では接続できない可能性があります（会社・公共の Wi-Fi など）';
 
   @override
   String get failureDenied => 'Mac で拒否されました';
@@ -252,6 +255,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get haptics => '触覚フィードバック';
+
+  @override
+  String get invertScroll => 'スクロールの向きを反転';
 
   @override
   String get thisIphoneName => 'この iPhone の名前';

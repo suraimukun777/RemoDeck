@@ -118,28 +118,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _forget(PairedMac m) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (dc) => AlertDialog(
-        content: Text(
-          _l.forgetMacConfirm,
-          key: const Key('forget_confirm_body'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dc).pop(false),
-            child: Text(_l.cancel, maxLines: 1, softWrap: false),
-          ),
-          TextButton(
-            key: const Key('forget_confirm'),
-            onPressed: () => Navigator.of(dc).pop(true),
-            child: Text(
-              _l.delete,
-              maxLines: 1,
-              softWrap: false,
-              style: TextStyle(color: _c.error),
+      builder:
+          (dc) => AlertDialog(
+            content: Text(
+              _l.forgetMacConfirm,
+              key: const Key('forget_confirm_body'),
             ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dc).pop(false),
+                child: Text(_l.cancel, maxLines: 1, softWrap: false),
+              ),
+              TextButton(
+                key: const Key('forget_confirm'),
+                onPressed: () => Navigator.of(dc).pop(true),
+                child: Text(
+                  _l.delete,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(color: _c.error),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
     );
     if (ok != true || !mounted) return;
     await widget.session.forget(m.id);
@@ -229,7 +230,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _header(_l.display),
           _card([_themeRow()]),
           _header(_l.trackpad),
-          _card([_sensitivityRow(), _divider, _hapticsRow()]),
+          _card([
+            _sensitivityRow(),
+            _divider,
+            _invertScrollRow(),
+            _divider,
+            _hapticsRow(),
+          ]),
           _header(_l.thisIphoneName),
           _card([_nameRow()]),
           _header(_l.pairedPcs),
@@ -301,82 +308,102 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _themeRow() {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: widget.settingsStore.themeMode,
-      builder: (_, mode, _) => Padding(
-        padding: const EdgeInsets.all(12),
-        child: SizedBox(
-          width: double.infinity,
-          child: SegmentedButton<ThemeMode>(
-            showSelectedIcon: false,
-            segments: [
-              ButtonSegment(
-                value: ThemeMode.system,
-                label: Text(_l.themeSystem, maxLines: 1, softWrap: false),
+      builder:
+          (_, mode, _) => Padding(
+            padding: const EdgeInsets.all(12),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<ThemeMode>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: ThemeMode.system,
+                    label: Text(_l.themeSystem, maxLines: 1, softWrap: false),
+                  ),
+                  ButtonSegment(
+                    value: ThemeMode.light,
+                    label: Text(_l.themeLight, maxLines: 1, softWrap: false),
+                  ),
+                  ButtonSegment(
+                    value: ThemeMode.dark,
+                    label: Text(_l.themeDark, maxLines: 1, softWrap: false),
+                  ),
+                ],
+                selected: {mode},
+                onSelectionChanged:
+                    (s) => widget.settingsStore.setThemeMode(s.first),
               ),
-              ButtonSegment(
-                value: ThemeMode.light,
-                label: Text(_l.themeLight, maxLines: 1, softWrap: false),
-              ),
-              ButtonSegment(
-                value: ThemeMode.dark,
-                label: Text(_l.themeDark, maxLines: 1, softWrap: false),
-              ),
-            ],
-            selected: {mode},
-            onSelectionChanged: (s) => widget.settingsStore.setThemeMode(s.first),
+            ),
           ),
-        ),
-      ),
     );
   }
 
   Widget _sensitivityRow() {
     return ValueListenableBuilder<double>(
       valueListenable: widget.settingsStore.sensitivity,
-      builder: (_, v, _) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(
-          children: [
-            _label(_l.sensitivity),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Slider(
-                key: const Key('sensitivity_slider'),
-                value: v,
-                min: SettingsStore.minSensitivity,
-                max: SettingsStore.maxSensitivity,
-                activeColor: _c.primary,
-                onChanged: widget.settingsStore.previewSensitivity,
-                onChangeEnd: widget.settingsStore.setSensitivity,
-              ),
+      builder:
+          (_, v, _) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              children: [
+                _label(_l.sensitivity),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Slider(
+                    key: const Key('sensitivity_slider'),
+                    value: v,
+                    min: SettingsStore.minSensitivity,
+                    max: SettingsStore.maxSensitivity,
+                    activeColor: _c.primary,
+                    onChanged: widget.settingsStore.previewSensitivity,
+                    onChangeEnd: widget.settingsStore.setSensitivity,
+                  ),
+                ),
+                SizedBox(
+                  width: 32,
+                  child: Text(
+                    v.toStringAsFixed(1),
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(color: _c.textMuted, fontSize: 12),
+                  ),
+                ),
+              ],
             ),
-            SizedBox(
-              width: 32,
-              child: Text(
-                v.toStringAsFixed(1),
-                textAlign: TextAlign.right,
-                maxLines: 1,
-                softWrap: false,
-                style: TextStyle(color: _c.textMuted, fontSize: 12),
-              ),
+          ),
+    );
+  }
+
+  Widget _invertScrollRow() {
+    return ValueListenableBuilder<bool>(
+      valueListenable: widget.settingsStore.invertScroll,
+      builder:
+          (_, on, _) => ListTile(
+            title: _label(_l.invertScroll),
+            trailing: Switch(
+              key: const Key('invert_scroll_switch'),
+              value: on,
+              activeColor: _c.primary,
+              onChanged: widget.settingsStore.setInvertScroll,
             ),
-          ],
-        ),
-      ),
+          ),
     );
   }
 
   Widget _hapticsRow() {
     return ValueListenableBuilder<bool>(
       valueListenable: widget.settingsStore.haptics,
-      builder: (_, on, _) => ListTile(
-        title: _label(_l.haptics),
-        trailing: Switch(
-          key: const Key('haptics_switch'),
-          value: on,
-          activeColor: _c.primary,
-          onChanged: widget.settingsStore.setHaptics,
-        ),
-      ),
+      builder:
+          (_, on, _) => ListTile(
+            title: _label(_l.haptics),
+            trailing: Switch(
+              key: const Key('haptics_switch'),
+              value: on,
+              activeColor: _c.primary,
+              onChanged: widget.settingsStore.setHaptics,
+            ),
+          ),
     );
   }
 
@@ -452,15 +479,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     final price = widget.purchaseService?.price ?? kFallbackPrice;
     return [
-      ListTile(
-        title: _label(_l.removeAds(price)),
-        onTap: _buy,
-      ),
+      ListTile(title: _label(_l.removeAds(price)), onTap: _buy),
       _divider,
-      ListTile(
-        title: _label(_l.restorePurchases),
-        onTap: _restore,
-      ),
+      ListTile(title: _label(_l.restorePurchases), onTap: _restore),
     ];
   }
 }

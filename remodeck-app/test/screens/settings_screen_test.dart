@@ -104,17 +104,20 @@ void main() {
     t.view.physicalSize = const Size(375 * 3, 800 * 3);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
-    await t.pumpWidget(harness(SettingsScreen(
-        settingsStore: settings,
-        proService: pro,
-        purchaseService: purchase,
-        session: session,
-        paired: paired,
-        identity: identity,
-        onPairedChanged: () => refreshes++,
-        openUrl: (u) async => opened.add(u),
+    await t.pumpWidget(
+      harness(
+        SettingsScreen(
+          settingsStore: settings,
+          proService: pro,
+          purchaseService: purchase,
+          session: session,
+          paired: paired,
+          identity: identity,
+          onPairedChanged: () => refreshes++,
+          openUrl: (u) async => opened.add(u),
+        ),
       ),
-    ));
+    );
     await t.pumpAndSettle();
   }
 
@@ -136,24 +139,44 @@ void main() {
     expect(settings.themeMode.value, ThemeMode.light);
   });
 
-  testWidgets('haptics switch and sensitivity slider write to store', (t) async {
+  testWidgets('haptics switch and sensitivity slider write to store', (
+    t,
+  ) async {
     await pump(t);
     await t.tap(find.byKey(const Key('haptics_switch')));
     await t.pumpAndSettle();
     expect(settings.haptics.value, isFalse);
-    await t.drag(find.byKey(const Key('sensitivity_slider')), const Offset(400, 0));
+    await t.drag(
+      find.byKey(const Key('sensitivity_slider')),
+      const Offset(400, 0),
+    );
     await t.pumpAndSettle();
     expect(settings.sensitivity.value, 3.0);
   });
 
+  testWidgets('reverse scroll switch writes to store', (t) async {
+    await pump(t);
+    expect(settings.invertScroll.value, isFalse);
+    await t.ensureVisible(find.byKey(const Key('invert_scroll_switch')));
+    await t.tap(find.byKey(const Key('invert_scroll_switch')));
+    await t.pumpAndSettle();
+    expect(settings.invertScroll.value, isTrue);
+  });
+
   testWidgets('version row shows kAppVersion (pubspec 1.0.0)', (t) async {
     await pump(t);
-    await t.scrollUntilVisible(find.text(kAppVersion), 200,
-        scrollable: find.byType(Scrollable).first);
+    await t.scrollUntilVisible(
+      find.text(kAppVersion),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(kAppVersion, '1.0.0');
     final pubspec = File('pubspec.yaml').readAsStringSync();
-    expect(pubspec, contains('version: $kAppVersion+'),
-        reason: 'kAppVersion must match pubspec.yaml version');
+    expect(
+      pubspec,
+      contains('version: $kAppVersion+'),
+      reason: 'kAppVersion must match pubspec.yaml version',
+    );
   });
 
   testWidgets('no disconnect row when not connected', (t) async {
@@ -162,9 +185,13 @@ void main() {
   });
 
   testWidgets('disconnect row calls disconnect when connected', (t) async {
-    await pump(t,
-        status: const SessionStatus(
-            state: SessionState.connected, macName: 'My Mac'));
+    await pump(
+      t,
+      status: const SessionStatus(
+        state: SessionState.connected,
+        macName: 'My Mac',
+      ),
+    );
     expect(find.text('My Mac'), findsOneWidget);
     await t.tap(find.text(ja.disconnectFromMac));
     await t.pumpAndSettle();
@@ -197,8 +224,12 @@ void main() {
 
     await t.tap(find.byKey(Key('forget_${a.id}')));
     await t.pumpAndSettle();
-    await t.tap(find.descendant(
-        of: find.byType(AlertDialog), matching: find.text(ja.delete)));
+    await t.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(ja.delete),
+      ),
+    );
     await t.pumpAndSettle();
     expect(session.forgotten, [a.id]);
     expect(find.text('Mac A'), findsNothing);
@@ -207,7 +238,9 @@ void main() {
     expect(refreshes, 1);
   });
 
-  testWidgets('device name: prefilled, saved, invalid shows inline error', (t) async {
+  testWidgets('device name: prefilled, saved, invalid shows inline error', (
+    t,
+  ) async {
     await pump(t);
     final field = find.byKey(const Key('device_name_field'));
     expect(t.widget<TextField>(field).controller!.text, 'iPhone 15');
@@ -229,7 +262,9 @@ void main() {
     expect(find.text(ja.restorePurchases), findsOneWidget);
   });
 
-  testWidgets('pro section falls back to \$2.99 without a store price', (t) async {
+  testWidgets('pro section falls back to \$2.99 without a store price', (
+    t,
+  ) async {
     await pump(t);
     expect(find.text('広告を消す — \$2.99'), findsOneWidget);
   });
@@ -279,9 +314,13 @@ void main() {
     expect(find.text(ja.saved), findsOneWidget);
   });
 
-  testWidgets('sensitivity persists on change end, not while dragging', (t) async {
+  testWidgets('sensitivity persists on change end, not while dragging', (
+    t,
+  ) async {
     await pump(t);
-    final g = await t.startGesture(t.getCenter(find.byKey(const Key('sensitivity_slider'))));
+    final g = await t.startGesture(
+      t.getCenter(find.byKey(const Key('sensitivity_slider'))),
+    );
     await g.moveBy(const Offset(200, 0));
     await t.pump();
     expect(settings.sensitivity.value, greaterThan(1.0));
@@ -292,7 +331,11 @@ void main() {
   });
 
   testWidgets('purchased shows Pro 購入済み only', (t) async {
-    await pump(t, prefsInit: {'is_pro': true}, purchase: FakePurchase('\$2.99'));
+    await pump(
+      t,
+      prefsInit: {'is_pro': true},
+      purchase: FakePurchase('\$2.99'),
+    );
     expect(find.text(ja.proPurchased), findsOneWidget);
     expect(find.textContaining('広告を消す'), findsNothing);
     expect(find.text(ja.restorePurchases), findsNothing);
@@ -300,11 +343,19 @@ void main() {
 
   testWidgets('about links open privacy and support', (t) async {
     await pump(t);
-    await t.scrollUntilVisible(find.text(ja.privacyPolicy), 200,
-        scrollable: find.byType(Scrollable).first);
+    await t.scrollUntilVisible(
+      find.text(ja.privacyPolicy),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await t.tap(find.text(ja.privacyPolicy));
-    await t.scrollUntilVisible(find.text(ja.support), 200,
-        scrollable: find.byType(Scrollable).first);
+    await t.scrollUntilVisible(
+      find.text(ja.support),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.ensureVisible(find.text(ja.support));
+    await t.pumpAndSettle();
     await t.tap(find.text(ja.support));
     expect(opened, [
       'https://remodeck.vercel.app/privacy.html',
@@ -312,7 +363,9 @@ void main() {
     ]);
   });
 
-  testWidgets('all features usable without pro (media, all shortcuts)', (t) async {
+  testWidgets('all features usable without pro (media, all shortcuts)', (
+    t,
+  ) async {
     // Pro is ad-free only: no gate in any control widget reads ProService.
     final src = [
       for (final f in [
@@ -322,7 +375,7 @@ void main() {
         'lib/widgets/trackpad.dart',
         'lib/screens/control_screen.dart',
       ])
-        _read(f)
+        _read(f),
     ];
     for (final s in src) {
       expect(s.contains('ProService'), isFalse);
