@@ -12,13 +12,17 @@ import 'package:remodeck/services/usage_timer.dart';
 /// Interstitials are static images or videos skippable after ~5 seconds —
 /// unlike rewarded ads (15–30s, unskippable). To serve static images only,
 /// uncheck "Video" in the ad unit's settings in the AdMob console.
+/// Google's test ads: debug builds, or a device build made with
+/// `--dart-define=REMODECK_TEST_ADS=true` (never tap real ads while testing).
+const _testAds = kDebugMode || bool.fromEnvironment('REMODECK_TEST_ADS');
+
 class AdService implements UsageClock {
   InterstitialAd? _interstitialAd;
   bool _isLoading = false;
 
   // Google's official test IDs in debug builds (never click real ads in dev).
   static String get _interstitialAdUnitId {
-    if (kDebugMode) {
+    if (_testAds) {
       return Platform.isIOS
           ? 'ca-app-pub-3940256099942544/4411468910'
           : 'ca-app-pub-3940256099942544/1033173712';
@@ -31,7 +35,7 @@ class AdService implements UsageClock {
   // App-open ad (shown when the app is opened). AdMob forbids interstitials
   // on app load; this is the format made for it.
   static String get _appOpenAdUnitId {
-    if (kDebugMode) {
+    if (_testAds) {
       return Platform.isIOS
           ? 'ca-app-pub-3940256099942544/5575463023'
           : 'ca-app-pub-3940256099942544/9257395921';
