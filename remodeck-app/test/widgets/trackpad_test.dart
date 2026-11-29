@@ -144,4 +144,90 @@ void main() {
     expect(scrolls, isNotEmpty);
     expect(scrolls.every((m) => (m['dy'] as num) < 0), isTrue);
   });
+
+  group('scroll feel', () {
+    Future<List<Map<String, dynamic>>> pumpPad(WidgetTester tester) async {
+      final sent = <Map<String, dynamic>>[];
+      await tester.pumpWidget(
+        harness(
+          Scaffold(
+            body: Trackpad(
+              onMessage:
+                  (m) =>
+                      sent.add(jsonDecode(m.toJson()) as Map<String, dynamic>),
+            ),
+          ),
+        ),
+      );
+      return sent;
+    }
+
+    double totalDy(List<Map<String, dynamic>> sent) => sent
+        .where((m) => m['type'] == 'scroll')
+        .fold(0.0, (a, m) => a + (m['dy'] as num).toDouble());
+
+    testWidgets('fast two-finger moves lose no distance (1:1 with fingers)', (
+      tester,
+    ) async {
+      final sent = await pumpPad(tester);
+      final a = await tester.startGesture(const Offset(100, 100), pointer: 1);
+      final b = await tester.startGesture(const Offset(160, 100), pointer: 2);
+      // 20 moves of 5pt per finger with no time between them: all but the
+      // first fall inside the send interval and must be carried over.
+      for (var i = 0; i < 20; i++) {
+        await a.moveBy(const Offset(0, 5));
+        await b.moveBy(const Offset(0, 5));
+      }
+      await a.up();
+      await b.up();
+      await tester.pump(const Duration(seconds: 3));
+      expect(totalDy(sent), closeTo(100, 1));
+    });
+
+    testWidgets('a quick flick keeps scrolling after the lift, then stops', (
+      tester,
+    ) async {
+      final sent = await pumpPad(tester);
+      var t = Duration.zero;
+      final a = await tester.startGesture(const Offset(100, 100), pointer: 1);
+      final b = await tester.startGesture(const Offset(160, 100), pointer: 2);
+      for (var i = 0; i < 6; i++) {
+        t += const Duration(milliseconds: 16);
+        await a.moveBy(const Offset(0, 20), timeStamp: t);
+        await b.moveBy(const Offset(0, 20), timeStamp: t);
+      }
+      await a.up(timeStamp: t);
+      await b.up(timeStamp: t);
+      final atLift = totalDy(sent);
+      expect(atLift, closeTo(120, 1));
+      await tester.pump(const Duration(milliseconds: 300));
+      final mid = totalDy(sent);
+      expect(mid, greaterThan(atLift + 50), reason: 'momentum after lift');
+      await tester.pump(const Duration(seconds: 5));
+      final end = totalDy(sent);
+      await tester.pump(const Duration(seconds: 1));
+      expect(totalDy(sent), end, reason: 'the fling has stopped');
+    });
+
+    testWidgets('touching again stops the fling', (tester) async {
+      final sent = await pumpPad(tester);
+      var t = Duration.zero;
+      final a = await tester.startGesture(const Offset(100, 100), pointer: 1);
+      final b = await tester.startGesture(const Offset(160, 100), pointer: 2);
+      for (var i = 0; i < 6; i++) {
+        t += const Duration(milliseconds: 16);
+        await a.moveBy(const Offset(0, 20), timeStamp: t);
+        await b.moveBy(const Offset(0, 20), timeStamp: t);
+      }
+      await a.up(timeStamp: t);
+      await b.up(timeStamp: t);
+      await tester.pump(const Duration(milliseconds: 100));
+      final c = await tester.startGesture(const Offset(120, 120), pointer: 3);
+      final caught = totalDy(sent);
+      await tester.pump(const Duration(seconds: 2));
+      expect(totalDy(sent), caught);
+      await c.up();
+      await tester.pump(const Duration(milliseconds: 500));
+    });
+  });
 }

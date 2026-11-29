@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:remodeck/input/scroll_momentum.dart';
 import 'package:remodeck/services/haptics.dart';
 import 'package:remodeck/models/message.dart';
 import 'package:remodeck/l10n/messages.dart';
@@ -42,6 +43,14 @@ class _TrackpadState extends State<Trackpad> {
   int _maxPointersInGesture = 0;
   _GestureMode _gestureMode = _GestureMode.none;
 
+  // Two-finger scroll: movement waiting for the next send (nothing is
+  // dropped between sends), and the fling after the fingers lift.
+  Offset _pendingScroll = Offset.zero;
+  DateTime _lastScrollSend = DateTime.fromMillisecondsSinceEpoch(0);
+  final _momentum = ScrollMomentum();
+  Timer? _fling;
+  static const _flingTick = Duration(milliseconds: 16);
+
   // 3-finger swipe accumulator.
   double _threeFingerDx = 0;
   double _threeFingerDy = 0;
@@ -57,6 +66,7 @@ class _TrackpadState extends State<Trackpad> {
 
   @override
   void dispose() {
+    _fling?.cancel();
     _holdTimer?.cancel();
     if (_isDragging) {
       _isDragging = false;
@@ -98,20 +108,61 @@ class _TrackpadState extends State<Trackpad> {
     widget.onMessage(RemoDeckMessage.mouseDoubleClick('left'));
   }
 
-  void _sendScroll(double dx, double dy) {
+  /// Finger-centroid movement while scrolling: accumulated and sent at most
+  /// every [_moveInterval], so fast (120 Hz) touches lose no distance.
+  void _scrollBy(Offset delta, Duration at) {
+    _momentum.add(at, delta);
+    _pendingScroll += delta;
     final now = DateTime.now();
-    if (now.difference(_lastMoveTime) < _moveInterval) return;
-    if (dx.abs() < _noiseThreshold && dy.abs() < _noiseThreshold) return;
-    _lastMoveTime = now;
+    if (now.difference(_lastScrollSend) < _moveInterval) return;
+    _lastScrollSend = now;
+    _flushScroll();
+  }
+
+  void _flushScroll() {
+    final d = _pendingScroll;
+    _pendingScroll = Offset.zero;
+    _emitScroll(d);
+  }
+
+  void _emitScroll(Offset d) {
+    if (d.dx.abs() < _noiseThreshold && d.dy.abs() < _noiseThreshold) return;
     // Natural scrolling (macOS default): the content follows the fingers,
     // so fingers moving down send a positive dy (reveals what is above).
-    final k = (widget.invertScroll?.value ?? false) ? -0.5 : 0.5;
+    final k =
+        ScrollMomentum.gain * ((widget.invertScroll?.value ?? false) ? -1 : 1);
     widget.onMessage(
       RemoDeckMessage.scroll(
-        (dx * k).clamp(-20.0, 20.0),
-        (dy * k).clamp(-20.0, 20.0),
+        (d.dx * k).clamp(-200.0, 200.0),
+        (d.dy * k).clamp(-200.0, 200.0),
       ),
     );
+  }
+
+  /// Keeps scrolling after a quick lift, slowing down like a Mac trackpad.
+  void _startFling(Offset velocity) {
+    _fling?.cancel();
+    var v = velocity;
+    var carry = Offset.zero; // sub-pixel remainder between ticks
+    _fling = Timer.periodic(_flingTick, (t) {
+      final s = ScrollMomentum.step(v, _flingTick);
+      if (s == null || !mounted) {
+        t.cancel();
+        _fling = null;
+        return;
+      }
+      v = s.$2;
+      carry += s.$1;
+      if (carry.dx.abs() >= 1 || carry.dy.abs() >= 1) {
+        _emitScroll(carry);
+        carry = Offset.zero;
+      }
+    });
+  }
+
+  void _stopFling() {
+    _fling?.cancel();
+    _fling = null;
   }
 
   void _handleThreeFingerSwipe(double dx, double dy) {
@@ -162,6 +213,9 @@ class _TrackpadState extends State<Trackpad> {
   // ── Pointer event handlers (tracks ALL pointers independently) ──
 
   void _onPointerDown(PointerDownEvent e) {
+    // A new touch catches the page, like on a Mac trackpad.
+    _stopFling();
+    if (_pointerPositions.isEmpty) _momentum.reset();
     _pointerPositions[e.pointer] = e.localPosition;
     widget.touching?.value = true;
     if (_pointerPositions.length > _maxPointersInGesture) {
@@ -201,7 +255,11 @@ class _TrackpadState extends State<Trackpad> {
         _sendMove(dx, dy);
         break;
       case _GestureMode.scroll:
-        _sendScroll(dx, dy);
+        // Each finger reports its own move: average them into the centroid.
+        _scrollBy(
+          Offset(dx, dy) / _pointerPositions.length.toDouble(),
+          e.timeStamp,
+        );
         break;
       case _GestureMode.threeFingerSwipe:
         _handleThreeFingerSwipe(dx, dy);
@@ -219,6 +277,11 @@ class _TrackpadState extends State<Trackpad> {
     }
     _pointerPositions.remove(e.pointer);
     if (_pointerPositions.isEmpty) {
+      if (_gestureMode == _GestureMode.scroll) {
+        _flushScroll();
+        final v = _momentum.flingVelocity(e.timeStamp);
+        if (v != null) _startFling(v);
+      }
       _resetGesture();
       widget.touching?.value = false;
     }
@@ -226,6 +289,7 @@ class _TrackpadState extends State<Trackpad> {
 
   void _onPointerCancel(PointerCancelEvent e) {
     _holdTimer?.cancel();
+    _pendingScroll = Offset.zero;
     if (_isDragging) {
       _isDragging = false;
       widget.onMessage(RemoDeckMessage.mouseUp('left'));
