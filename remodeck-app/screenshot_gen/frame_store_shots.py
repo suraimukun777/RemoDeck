@@ -22,9 +22,9 @@ TEXT, SUB = (248, 250, 252), (186, 198, 220)
 
 # (file, accent line, headline, subline)
 SHOTS = [
+    ("03-trackpad", "トラックパッド", "iPhoneがMacの\nトラックパッドに", "トラックパッドもキーボードも、これひとつで"),
     ("01-connect", "かんたん接続", "同じWi-FiのMacを\n自動で見つける", "IPアドレスもPINも入力不要"),
     ("02-pairing", "安心のペアリング", "Macで「許可」を\n押すだけ", "6桁のコードで本人確認"),
-    ("03-trackpad", "トラックパッド", "iPhoneがMacの\nトラックパッドに", "タップでクリック・2本指でスクロール"),
     ("04-shortcuts", "ショートカット", "よく使う操作を\nワンタップで", "コピー・貼り付け・デスクトップ切替"),
     ("05-media", "メディア操作", "音楽も音量も\n手元で", "再生・曲送り・音量を離れた場所から"),
     ("06-settings", "カスタマイズ", "ライトもダークも\n好みに合わせて", "感度や表示を自由に調整"),
@@ -102,9 +102,13 @@ def frame(name: str, accent: str, head: str, sub: str) -> Image.Image:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, accent, head, sub in SHOTS:
-        frame(name, accent, head, sub).save(OUT / f"{name}.png", optimize=True)
-        print(OUT / f"{name}.png")
+    for old in OUT.glob("*.png"):
+        old.unlink()
+    # Output is numbered in store order (the trackpad leads).
+    for i, (name, accent, head, sub) in enumerate(SHOTS, 1):
+        out = OUT / f"{i:02d}-{name[3:]}.png"
+        frame(name, accent, head, sub).save(out, optimize=True)
+        print(out)
 
 
 if __name__ == "__main__":
