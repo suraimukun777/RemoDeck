@@ -44,7 +44,7 @@ class AdService implements UsageClock {
   }
 
   /// The AdMob "App open" ad unit for iOS. Empty = no open ad in release.
-  static const _appOpenIosId = '';
+  static const _appOpenIosId = 'ca-app-pub-2763721533442169/8141628055';
 
   final launchPolicy = LaunchAdPolicy()..start();
   AppOpenAd? _appOpenAd;
