@@ -506,6 +506,18 @@ section {
   position: relative;
 }
 
+/* Store screenshots already carry their own phone frame and headline */
+.store-shot img {
+  width: 100%;
+  display: block;
+  border-radius: 24px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+  transition: transform var(--transition-smooth);
+}
+.store-shot img:hover {
+  transform: translateY(-8px) scale(1.02);
+}
+
 /* Phone frame */
 .phone-frame {
   background: linear-gradient(145deg, #1E2230, #161923);
