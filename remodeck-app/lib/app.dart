@@ -168,6 +168,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
       case AppLifecycleState.resumed:
         _session.onAppResumed();
         _freeTier.onAppResumed();
+        _adService?.onAppResumed(blocked: _usageGateShowing);
         if (_explained && _session.current.state != SessionState.connected) {
           // The browse may have been suspended: restart it.
           _discovery.stop().then((_) => _discovery.start());
@@ -176,6 +177,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
         _session.onAppPaused();
         // Background time is not usage.
         _freeTier.onAppPaused();
+        _adService?.onAppPaused();
       default:
         break;
     }

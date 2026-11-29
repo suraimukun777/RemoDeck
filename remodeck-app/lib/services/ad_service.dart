@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:remodeck/services/free_tier_controller.dart';
+import 'package:remodeck/services/launch_ad_policy.dart';
 import 'package:remodeck/services/usage_timer.dart';
 
 /// Free-tier ads: every [usageDuration] the user chooses between watching a
@@ -27,6 +28,86 @@ class AdService implements UsageClock {
         : 'ca-app-pub-2763721533442169/8906577400';
   }
 
+  // App-open ad (shown when the app is opened). AdMob forbids interstitials
+  // on app load; this is the format made for it.
+  static String get _appOpenAdUnitId {
+    if (kDebugMode) {
+      return Platform.isIOS
+          ? 'ca-app-pub-3940256099942544/5575463023'
+          : 'ca-app-pub-3940256099942544/9257395921';
+    }
+    return Platform.isIOS ? _appOpenIosId : '';
+  }
+
+  /// The AdMob "App open" ad unit for iOS. Empty = no open ad in release.
+  static const _appOpenIosId = '';
+
+  final launchPolicy = LaunchAdPolicy()..start();
+  AppOpenAd? _appOpenAd;
+  DateTime? _appOpenLoadedAt;
+  bool _appOpenLoading = false;
+  bool _appOpenShowing = false;
+
+  void _loadAppOpenAd({bool coldStart = false}) {
+    final id = _appOpenAdUnitId;
+    if (id.isEmpty || _appOpenLoading || _appOpenAd != null) return;
+    _appOpenLoading = true;
+    AppOpenAd.load(
+      adUnitId: id,
+      request: const AdRequest(),
+      adLoadCallback: AppOpenAdLoadCallback(
+        onAdLoaded: (ad) {
+          _appOpenLoading = false;
+          _appOpenAd = ad;
+          _appOpenLoadedAt = DateTime.now();
+          if (coldStart && launchPolicy.showOnColdStartLoad()) {
+            _showAppOpenAd();
+          }
+        },
+        onAdFailedToLoad: (_) => _appOpenLoading = false,
+      ),
+    );
+  }
+
+  /// Back from a long time in the background: show the open ad if ready.
+  void onAppResumed({required bool blocked}) {
+    if (!launchPolicy.showOnResume() || blocked) {
+      _loadAppOpenAd();
+      return;
+    }
+    _showAppOpenAd();
+  }
+
+  void onAppPaused() => launchPolicy.onPaused();
+
+  void _showAppOpenAd() {
+    final ad = _appOpenAd;
+    final loadedAt = _appOpenLoadedAt;
+    if (ad == null || loadedAt == null || _appOpenShowing) {
+      _loadAppOpenAd();
+      return;
+    }
+    if (!LaunchAdPolicy.isFresh(loadedAt, DateTime.now())) {
+      ad.dispose();
+      _appOpenAd = null;
+      _loadAppOpenAd();
+      return;
+    }
+    _appOpenAd = null;
+    _appOpenShowing = true;
+    void done(AppOpenAd a) {
+      a.dispose();
+      _appOpenShowing = false;
+      _loadAppOpenAd();
+    }
+
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: done,
+      onAdFailedToShowFullScreenContent: (a, _) => done(a),
+    );
+    ad.show();
+  }
+
   late final UsageTimer _usageTimer = UsageTimer(
     usageDuration,
     () => _timerExpiredController.add(null),
@@ -39,6 +120,7 @@ class AdService implements UsageClock {
   Future<void> initialize() async {
     try {
       await MobileAds.instance.initialize();
+      _loadAppOpenAd(coldStart: true);
       _loadInterstitialAd();
     } catch (e) {
       // AdMob not configured — app still works without ads
@@ -110,6 +192,7 @@ class AdService implements UsageClock {
   void dispose() {
     _usageTimer.dispose();
     _interstitialAd?.dispose();
+    _appOpenAd?.dispose();
     _timerExpiredController.close();
   }
 }
