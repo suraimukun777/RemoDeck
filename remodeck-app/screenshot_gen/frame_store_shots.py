@@ -1,16 +1,18 @@
 """Frames the raw store screenshots with a headline and an iPhone outline.
 
-Usage: python3 screenshot_gen/frame_store_shots.py  (from remodeck-app/)
-Reads  ../screenshots/v1/ja/0N-*.png  (1320x2868)
-Writes ../screenshots/v1/ja-framed/0N-*.png  (1320x2868, App Store 6.9")
+Usage: python3 screenshot_gen/frame_store_shots.py [ja|en]  (from remodeck-app/)
+Reads  ../screenshots/v1/<lang>/0N-*.png  (1320x2868)
+Writes ../screenshots/v1/<lang>-framed/0N-*.png  (1320x2868, App Store 6.9")
 """
 
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2] / "screenshots" / "v1"
-SRC, OUT = ROOT / "ja", ROOT / "ja-framed"
+LANG = sys.argv[1] if len(sys.argv) > 1 else "ja"
+SRC, OUT = ROOT / LANG, ROOT / f"{LANG}-framed"
 W, H = 1320, 2868
 FONT_BOLD = "/System/Library/Fonts/ヒラギノ角ゴシック W8.ttc"
 SCREEN_W = 900  # whole screen fits above the bottom edge
@@ -21,14 +23,25 @@ ACCENT = (96, 165, 250)
 TEXT, SUB = (248, 250, 252), (186, 198, 220)
 
 # (file, accent line, headline, subline)
-SHOTS = [
+SHOTS_JA = [
     ("03-trackpad", "トラックパッド", "iPhoneがMacの\nトラックパッドに", "トラックパッドもキーボードも、これひとつで"),
     ("01-connect", "かんたん接続", "同じWi-FiのMacを\n自動で見つける", "IPアドレスもPINも入力不要"),
     ("02-pairing", "安心のペアリング", "Macで「許可」を\n押すだけ", "6桁のコードで本人確認"),
     ("04-shortcuts", "ショートカット", "よく使う操作を\nワンタップで", "コピー・貼り付け・デスクトップ切替"),
     ("05-media", "メディア操作", "音楽も音量も\n手元で", "再生・曲送り・音量を離れた場所から"),
-    ("06-settings", "カスタマイズ", "ライトもダークも\n好みに合わせて", "感度や表示を自由に調整"),
+    ("06-settings", "カスタマイズ", "ライトもダークも\n好みに合わせて", "感度やスクロールの向きも調整"),
 ]
+
+SHOTS_EN = [
+    ("03-trackpad", "TRACKPAD", "Your iPhone becomes\na Mac trackpad", "Trackpad and keyboard in one app"),
+    ("01-connect", "EASY SETUP", "Finds your Mac\non the same Wi-Fi", "No IP address or PIN to type"),
+    ("02-pairing", "SECURE PAIRING", "Just click Allow\non your Mac", "A 6-digit code confirms it's you"),
+    ("04-shortcuts", "SHORTCUTS", "Everyday actions\nin one tap", "Copy, paste, switch desktops"),
+    ("05-media", "MEDIA", "Music and volume\nin your hand", "Play, skip and set the volume from afar"),
+    ("06-settings", "CUSTOMIZE", "Light or dark,\nyour way", "Tune sensitivity and scroll direction"),
+]
+
+SHOTS = SHOTS_EN if LANG == "en" else SHOTS_JA
 
 
 def gradient() -> Image.Image:
@@ -49,6 +62,16 @@ def centered(d: ImageDraw.ImageDraw, y: int, text: str, font, fill, spacing=0) -
     d.multiline_text(((W - (box[2] - box[0])) / 2 - box[0], y), text, font=font,
                      fill=fill, align="center", spacing=spacing)
     return y + (box[3] - box[1])
+
+
+def fitted(d: ImageDraw.ImageDraw, text: str, path: str, size: int, margin: int = 80):
+    """The font at [size], shrunk until every line fits inside the margins."""
+    while True:
+        font = ImageFont.truetype(path, size)
+        box = d.multiline_textbbox((0, 0), text, font=font)
+        if box[2] - box[0] <= W - 2 * margin or size <= 40:
+            return font
+        size -= 4
 
 
 def phone(shot: Image.Image, screen_w: int) -> Image.Image:
@@ -82,8 +105,8 @@ def frame(name: str, accent: str, head: str, sub: str) -> Image.Image:
     img = gradient().convert("RGBA")
     d = ImageDraw.Draw(img)
     y = centered(d, 190, accent, ImageFont.truetype(FONT_BOLD, 50), ACCENT)
-    y = centered(d, y + 50, head, ImageFont.truetype(FONT_BOLD, 112), TEXT, spacing=26)
-    centered(d, y + 50, sub, ImageFont.truetype(FONT_REG, 52), SUB)
+    y = centered(d, y + 50, head, fitted(d, head, FONT_BOLD, 112), TEXT, spacing=26)
+    centered(d, y + 50, sub, fitted(d, sub, FONT_REG, 52), SUB)
 
     shot = Image.open(SRC / f"{name}.png").convert("RGB")
     body = phone(shot, SCREEN_W)

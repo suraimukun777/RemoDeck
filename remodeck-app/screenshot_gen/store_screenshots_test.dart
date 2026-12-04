@@ -1,8 +1,8 @@
 // Store-screenshot generator, not a unit test: it seeds prefs the same way tests do.
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 // App Store screenshot generator (NOT part of the default `flutter test`).
-// Run: flutter test screenshot_gen/store_screenshots_test.dart
-// Renders the real widgets at 1320x2868 (440x956 @3x), ja, dark.
+// Run: flutter test screenshot_gen/store_screenshots_test.dart [--dart-define=SHOT_LANG=en]
+// Renders the real widgets at 1320x2868 (440x956 @3x), ja (default) or en, dark.
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -30,10 +30,12 @@ import 'package:remodeck/l10n/app_localizations.dart';
 import 'package:remodeck/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const outDir = '/Users/kugeraihikaru/アプリ/app5/screenshots/v1/ja';
+const lang = String.fromEnvironment('SHOT_LANG', defaultValue: 'ja');
+const en = lang == 'en';
+const outDir = '/Users/kugeraihikaru/アプリ/app5/screenshots/v1/$lang';
 const cjkFont = '/System/Library/Fonts/ヒラギノ角ゴシック W4.ttc';
 const boldFont = '/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc';
-const macName = '山田のMacBook Air';
+const macName = en ? "Alex's MacBook Air" : '山田のMacBook Air';
 
 class _Browser implements BonjourBrowser {
   final _f = StreamController<MacEndpoint>.broadcast();
@@ -72,7 +74,7 @@ class _Session implements RemoteSession {
 
 class _Purchase implements PurchaseGateway {
   @override
-  String get price => '¥480';
+  String get price => en ? r'$2.99' : '¥480';
   @override
   Stream<PurchaseEvent> get statusStream => const Stream.empty();
   @override
@@ -117,7 +119,7 @@ Widget _app(Widget home) => RepaintBoundary(
   key: _boundary,
   child: MaterialApp(
     debugShowCheckedModeBanner: false,
-    locale: const Locale('ja'),
+    locale: const Locale(lang),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     theme: buildTheme(Brightness.dark),
@@ -135,6 +137,7 @@ Future<void> _shot(WidgetTester t, String name) async {
   await t.pump(const Duration(milliseconds: 600));
   await t.runAsync(() async {
     final ro = _boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    Directory(outDir).createSync(recursive: true);
     final img = await ro.toImage(pixelRatio: 3.0);
     final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
     File('$outDir/$name').writeAsBytesSync(bytes!.buffer.asUint8List());
