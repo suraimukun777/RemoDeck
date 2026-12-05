@@ -8,7 +8,7 @@
 
 **Tech Stack:** Swift 6.1 / Xcode 16.4、SwiftUI、CryptoKit、Network.framework、CoreGraphics（CGEvent）、ServiceManagement（SMAppService）、XcodeGen（`/usr/local/bin/xcodegen`）
 
-**Spec:** `docs/superpowers/specs/2026-11-28-remodeck-v1-mac-and-ux-design.md`（§3, §4, §5, §8）
+**Spec:** `docs/design/specs/2026-11-28-remodeck-v1-mac-and-ux-design.md`（§3, §4, §5, §8）
 
 **関連計画:** 計画B（iPhone アプリ）`2026-11-28-v1-b-iphone-app.md` はこの計画の Task 1 のプロトコル文書と `protocol/test-vectors.json` を使う。計画C（リリース）`2026-11-28-v1-c-release.md` の Task 1（`.gitignore`・作業ブランチ）は**この計画より先に**実行する。
 

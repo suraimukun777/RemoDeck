@@ -17,3 +17,12 @@ remodeck-mac/RemoDeckCore/.build/
 dist/
 
 website/downloads/*.dmg
+.vercel
+
+# local-only: tool settings, old server build output, private notes
+.agents/
+.claude/
+.blitz/
+skills-lock.json
+remodeck-server/
+docs/competitive-analysis.md

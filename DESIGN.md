@@ -1,10 +1,10 @@
 # Design System -- RemoDeck
 
 ## Product Context
-- **What this is:** Smartphone remote control app for PC (mouse, keyboard, media, clipboard)
-- **Who it's for:** People who want to control their PC from their phone daily
+- **What this is:** iPhone app that turns the phone into a trackpad and keyboard for a Mac (plus media keys and clipboard)
+- **Who it's for:** People who want to control their Mac from their iPhone every day
 - **Space/industry:** Remote control / input device apps (Remote Mouse, Unified Remote, KDE Connect)
-- **Project type:** Mobile app (Flutter, iOS/Android)
+- **Project type:** iPhone app (Flutter) + macOS menu-bar app (Swift)
 
 ## Aesthetic Direction
 - **Direction:** Industrial/Premium

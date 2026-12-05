@@ -54,8 +54,9 @@ remodeck-mac/      Mac アプリ（Swift・SwiftUI）
 protocol/          通信の仕様書とテストデータ
 website/           紹介サイト（remodeck.vercel.app）
 screenshots/       App Store 用スクリーンショット
-docs/              ストア掲載文・設計資料
-remodeck-server/   旧版の PC 用サーバー（Python。現在は使っていません）
+docs/              ストア掲載文
+docs/design/       設計書（specs）と実装計画（plans）
+DESIGN.md          色・文字などのデザインルール
 ```
 
 ## 開発

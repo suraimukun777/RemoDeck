@@ -1,7 +1,7 @@
 # RemoDeck v1.0 設計書 — Mac アプリ新規作成・接続体験・操作画面の作り直し
 
 > 作成日: 2026-11-28
-> 前提資料: `docs/superpowers/specs/2026-04-05-remodeck-design.md`（v0.1 設計）、`DESIGN.md`、`docs/competitive-analysis.md`
+> 前提資料: `docs/design/specs/2026-04-05-remodeck-design.md`（v0.1 設計）、`DESIGN.md`、`docs/competitive-analysis.md`
 > 画面イメージ: `.superpowers/brainstorm/77909-1795846665/content/remodeck-flow-v2.html`
 
 ---

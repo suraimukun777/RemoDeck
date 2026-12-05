@@ -8,7 +8,7 @@
 
 **Tech Stack:** Flutter 3.29.2 / Dart 3.7、`cryptography`、`flutter_secure_storage`、`bonsoir`、`device_info_plus`、`flutter_localizations`＋`intl`（ARB）、既存の `web_socket_channel`・`mobile_scanner`・`shared_preferences`・`google_mobile_ads`・`in_app_purchase`
 
-**Spec:** `docs/superpowers/specs/2026-11-28-remodeck-v1-mac-and-ux-design.md`（§4, §6, §7）。プロトコルの正本は `protocol/PROTOCOL.md`（計画A Task 1）。
+**Spec:** `docs/design/specs/2026-11-28-remodeck-v1-mac-and-ux-design.md`（§4, §6, §7）。プロトコルの正本は `protocol/PROTOCOL.md`（計画A Task 1）。
 
 **前提:** 計画A の Task 1〜3 が完了していること（`protocol/PROTOCOL.md` と `protocol/test-vectors.json` が存在）。結合確認（Task 5 以降の手動確認）には計画A の Task 7 以降の Mac アプリが必要。
 
