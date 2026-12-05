@@ -163,14 +163,13 @@ void main() {
     expect(settings.invertScroll.value, isTrue);
   });
 
-  testWidgets('version row shows kAppVersion (pubspec 1.0.0)', (t) async {
+  testWidgets('version row shows kAppVersion (same as pubspec)', (t) async {
     await pump(t);
     await t.scrollUntilVisible(
       find.text(kAppVersion),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(kAppVersion, '1.0.0');
     final pubspec = File('pubspec.yaml').readAsStringSync();
     expect(
       pubspec,

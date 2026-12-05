@@ -1,1 +1,0 @@
-"""RemoDeck - Remote control server."""
