@@ -49,13 +49,25 @@ class FakeSession implements RemoteSession {
   Future<void> pair(MacEndpoint mac) async {
     calls.add('pair');
     pairedAt = mac;
-    emit(SessionStatus(state: SessionState.connecting, macName: mac.name));
+    emit(
+      SessionStatus(
+        state: SessionState.connecting,
+        macId: mac.id,
+        macName: mac.name,
+      ),
+    );
   }
 
   @override
   Future<void> resume(PairedMac mac, MacEndpoint at) async {
     calls.add('resume');
-    emit(SessionStatus(state: SessionState.connecting, macName: mac.name));
+    emit(
+      SessionStatus(
+        state: SessionState.connecting,
+        macId: mac.id,
+        macName: mac.name,
+      ),
+    );
   }
 
   @override
@@ -257,6 +269,67 @@ void main() {
     await t.pump();
     await t.pump();
     expect(session.calls, ['resume']);
+  });
+
+  group('connecting status', () {
+    Future<void> savePaired(WidgetTester t) => t.runAsync(
+      () => store.save(
+        PairedMac(
+          id: idA,
+          name: 'Studio',
+          publicKey: List.filled(32, 1),
+          pairedAt: DateTime.utc(2026),
+        ),
+      ),
+    );
+
+    testWidgets('shows in the tapped row itself, not as a second row', (
+      t,
+    ) async {
+      await savePaired(t);
+      await pumpFlow(t);
+      await found(t, ep('Studio'));
+      await t.tap(find.text('Studio'));
+      await t.pump();
+      await t.pump();
+      expect(find.text('Studio'), findsOneWidget);
+      expect(find.text(ja.connecting), findsOneWidget);
+      expect(find.byKey(const Key('connecting_mac_name')), findsNothing);
+      await t.tap(find.text(ja.stop));
+      await t.pump();
+      expect(session.calls, ['resume', 'disconnect']);
+      expect(find.text(ja.paired), findsOneWidget);
+    });
+
+    testWidgets('reconnecting shows in the row too', (t) async {
+      await savePaired(t);
+      await pumpFlow(t);
+      await found(t, ep('Studio'));
+      session.emit(
+        const SessionStatus(
+          state: SessionState.reconnecting,
+          macId: idA,
+          macName: 'Studio',
+        ),
+      );
+      await t.pump();
+      expect(find.text('Studio'), findsOneWidget);
+      expect(find.text(ja.reconnecting), findsOneWidget);
+    });
+
+    testWidgets('a Mac not in the list still gets its own row', (t) async {
+      await pumpFlow(t);
+      session.emit(
+        const SessionStatus(
+          state: SessionState.reconnecting,
+          macId: 'ffffffffffffffff',
+          macName: 'Far Mac',
+        ),
+      );
+      await t.pump();
+      expect(find.byKey(const Key('connecting_mac_name')), findsOneWidget);
+      expect(find.text('Far Mac'), findsOneWidget);
+    });
   });
 
   testWidgets('tap unpaired mac → pairing screen with grouped sas "482 913"', (

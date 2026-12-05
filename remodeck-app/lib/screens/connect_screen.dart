@@ -176,9 +176,7 @@ class _ConnectFlowState extends State<ConnectFlow> {
     final l = AppLocalizations.of(context);
     final colors = RemoDeckColors.of(context);
     final denied = widget.discovery.localNetworkLikelyDenied;
-    final connecting =
-        _status.state == SessionState.connecting ||
-        _status.state == SessionState.reconnecting;
+    final connecting = _connecting;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -207,7 +205,10 @@ class _ConnectFlowState extends State<ConnectFlow> {
                 ],
               ),
             ),
-            if (connecting)
+            // A Mac that is not in the list (e.g. manual address, or not
+            // rediscovered yet) gets its own status row; a listed Mac shows
+            // the status in its own row.
+            if (connecting && !_macs.any(_isConnectingTo))
               ListTile(
                 leading: const SizedBox(
                   width: 18,
@@ -293,8 +294,50 @@ class _ConnectFlowState extends State<ConnectFlow> {
     );
   }
 
+  bool get _connecting =>
+      _status.state == SessionState.connecting ||
+      _status.state == SessionState.reconnecting;
+
+  /// Whether [m] is the Mac the session is connecting to.
+  bool _isConnectingTo(DiscoveredMac m) {
+    if (!_connecting) return false;
+    final id = _status.macId;
+    if (id != null) return m.endpoint.id == id;
+    return _status.macName != null && m.endpoint.name == _status.macName;
+  }
+
   Widget _row(DiscoveredMac m) {
     final l = AppLocalizations.of(context);
+    if (_isConnectingTo(m)) {
+      return ListTile(
+        key: const Key('mac_row_connecting'),
+        leading: const SizedBox(
+          width: 24,
+          height: 24,
+          child: Padding(
+            padding: EdgeInsets.all(3),
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+        title: Text(
+          m.endpoint.name,
+          key: const Key('mac_row_name'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text(
+          _status.state == SessionState.reconnecting
+              ? l.reconnecting
+              : l.connecting,
+          maxLines: 1,
+          softWrap: false,
+        ),
+        trailing: TextButton(
+          onPressed: widget.session.disconnect,
+          child: Text(l.stop, maxLines: 1, softWrap: false),
+        ),
+      );
+    }
     final blocked = m.versionMismatch;
     final tile = ListTile(
       enabled: !blocked,
