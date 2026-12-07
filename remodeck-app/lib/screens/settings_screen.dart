@@ -17,7 +17,7 @@ const kSupportUrl = 'https://remodeck.vercel.app/';
 /// pubspec.yaml (which also sets CFBundleShortVersionString); this constant
 /// mirrors it and test/screens/settings_screen_test.dart fails if they drift.
 /// (package_info_plus was not added: a new iOS plugin for one label.)
-const kAppVersion = '1.0.1';
+const kAppVersion = '1.0.2';
 
 Future<void> _launch(String url) async {
   await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
