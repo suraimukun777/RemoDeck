@@ -3,7 +3,9 @@ import 'package:remodeck/services/haptics.dart';
 import 'package:remodeck/models/message.dart';
 import 'package:remodeck/theme.dart';
 
-/// Media sheet — playback controls + volume row.
+/// Media sheet — playback controls + volume keys.
+///
+/// Action names must match PROTOCOL.md §6.2; the Mac drops unknown ones.
 class MediaSheet extends StatefulWidget {
   final void Function(RemoDeckMessage message) onMessage;
 
@@ -14,8 +16,6 @@ class MediaSheet extends StatefulWidget {
 }
 
 class _MediaSheetState extends State<MediaSheet> {
-  double _volume = 0.5;
-
   RemoDeckColors get _c => RemoDeckColors.of(context);
 
   void _sendMedia(String action) {
@@ -35,7 +35,7 @@ class _MediaSheetState extends State<MediaSheet> {
             children: [
               _controlButton(
                 icon: Icons.skip_previous,
-                onPressed: () => _sendMedia('prev'),
+                onPressed: () => _sendMedia('previous'),
                 size: 48,
               ),
               const SizedBox(width: 24),
@@ -55,60 +55,30 @@ class _MediaSheetState extends State<MediaSheet> {
           ),
           const SizedBox(height: 32),
 
-          // Volume row
+          // Volume row: the Mac's volume can't be read back, so these are
+          // plain keys (no slider that would only pretend to show it).
           Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              IconButton(
-                icon: Icon(
-                  _volume == 0 ? Icons.volume_off : Icons.volume_mute,
-                  color: _c.textMuted,
-                  size: 28,
-                ),
-                onPressed: () {
-                  Haptics.light();
-                  _sendMedia('mute');
-                  setState(() => _volume = 0);
-                },
-              ),
-              IconButton(
-                icon: Icon(Icons.remove, color: _c.textMuted, size: 20),
-                onPressed: () {
-                  Haptics.light();
-                  _sendMedia('vol_down');
-                  setState(() => _volume = (_volume - 0.05).clamp(0.0, 1.0));
-                },
-              ),
-              Expanded(
-                child: SliderTheme(
-                  data: SliderThemeData(
-                    activeTrackColor: _c.primary,
-                    inactiveTrackColor: _c.border,
-                    thumbColor: _c.primary,
-                    trackHeight: 4,
-                    thumbShape: const RoundSliderThumbShape(
-                      enabledThumbRadius: 8,
-                    ),
-                  ),
-                  child: Slider(
-                    value: _volume,
-                    onChanged: (v) {
-                      setState(() => _volume = v);
-                    },
-                  ),
-                ),
-              ),
-              IconButton(
-                icon: Icon(Icons.add, color: _c.textMuted, size: 20),
-                onPressed: () {
-                  Haptics.light();
-                  _sendMedia('vol_up');
-                  setState(() => _volume = (_volume + 0.05).clamp(0.0, 1.0));
-                },
-              ),
+              _volumeButton(Icons.volume_off, 'mute'),
+              const SizedBox(width: 24),
+              _volumeButton(Icons.remove, 'volume_down'),
+              const SizedBox(width: 24),
+              _volumeButton(Icons.add, 'volume_up'),
             ],
           ),
         ],
       ),
+    );
+  }
+
+  Widget _volumeButton(IconData icon, String action) {
+    return IconButton(
+      icon: Icon(icon, color: _c.textMuted, size: 28),
+      onPressed: () {
+        Haptics.light();
+        _sendMedia(action);
+      },
     );
   }
 
