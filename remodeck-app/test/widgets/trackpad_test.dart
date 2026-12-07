@@ -94,6 +94,51 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   });
 
+  testWidgets('a hold-drag with a tiny move sends no extra click', (
+    tester,
+  ) async {
+    final sent = <RemoDeckMessage>[];
+    await tester.pumpWidget(
+      harness(Scaffold(body: Trackpad(onMessage: sent.add))),
+    );
+    final g = await tester.startGesture(const Offset(100, 100));
+    await tester.pump(const Duration(milliseconds: 350));
+    await g.moveBy(const Offset(6, 0));
+    await g.up();
+    await tester.pump(const Duration(seconds: 1));
+    final types = sent.map((m) => m.type).where((t) => t != 'mouse_move');
+    expect(types, ['mouse_down', 'mouse_up']);
+  });
+
+  testWidgets('a hold then a quick tap is not a double click', (tester) async {
+    final sent = <RemoDeckMessage>[];
+    await tester.pumpWidget(
+      harness(Scaffold(body: Trackpad(onMessage: sent.add))),
+    );
+    final g = await tester.startGesture(const Offset(100, 100));
+    await tester.pump(const Duration(milliseconds: 350));
+    await g.up();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(const Offset(100, 100));
+    await tester.pump(const Duration(seconds: 1));
+    expect(sent.map((m) => m.type), isNot(contains('mouse_double_click')));
+  });
+
+  testWidgets('a normal tap after a drag still clicks', (tester) async {
+    final sent = <RemoDeckMessage>[];
+    await tester.pumpWidget(
+      harness(Scaffold(body: Trackpad(onMessage: sent.add))),
+    );
+    final g = await tester.startGesture(const Offset(100, 100));
+    await tester.pump(const Duration(milliseconds: 350));
+    await g.up();
+    await tester.pump(const Duration(seconds: 1));
+    sent.clear();
+    await tester.tapAt(const Offset(100, 100));
+    await tester.pump(const Duration(seconds: 1));
+    expect(sent.map((m) => m.type), ['mouse_click']);
+  });
+
   Future<List<Map<String, dynamic>>> twoFingerDragDown(
     WidgetTester tester, {
     ValueListenable<bool>? invert,

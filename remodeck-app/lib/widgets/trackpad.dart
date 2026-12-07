@@ -64,10 +64,17 @@ class _TrackpadState extends State<Trackpad> {
   static const _holdDuration = Duration(milliseconds: 300);
   static const _holdMoveThreshold = 8.0; // cancel hold if moved too much
 
+  // A hold-drag that barely moves still looks like a tap to GestureDetector
+  // (it has no time limit), so taps are ignored for a moment after a drag.
+  bool _tapSuppressed = false;
+  Timer? _tapSuppressTimer;
+  static const _tapSuppressAfterDrag = Duration(milliseconds: 500);
+
   @override
   void dispose() {
     _fling?.cancel();
     _holdTimer?.cancel();
+    _tapSuppressTimer?.cancel();
     if (_isDragging) {
       _isDragging = false;
       widget.onMessage(RemoDeckMessage.mouseUp('left'));
@@ -104,8 +111,28 @@ class _TrackpadState extends State<Trackpad> {
     widget.onMessage(RemoDeckMessage.mouseClick(button));
   }
 
+  void _onTap() {
+    if (_tapSuppressed || _isDragging) return;
+    Haptics.light();
+    _sendClick('left');
+  }
+
   void _sendDoubleClick() {
+    if (_tapSuppressed || _isDragging) return;
     widget.onMessage(RemoDeckMessage.mouseDoubleClick('left'));
+  }
+
+  /// Ends a hold-drag: releases the button and swallows the tap the gesture
+  /// detector will report for it.
+  void _endDrag() {
+    _isDragging = false;
+    widget.onMessage(RemoDeckMessage.mouseUp('left'));
+    _tapSuppressed = true;
+    _tapSuppressTimer?.cancel();
+    _tapSuppressTimer = Timer(
+      _tapSuppressAfterDrag,
+      () => _tapSuppressed = false,
+    );
   }
 
   /// Finger-centroid movement while scrolling: accumulated and sent at most
@@ -271,10 +298,7 @@ class _TrackpadState extends State<Trackpad> {
 
   void _onPointerUp(PointerUpEvent e) {
     _holdTimer?.cancel();
-    if (_isDragging) {
-      _isDragging = false;
-      widget.onMessage(RemoDeckMessage.mouseUp('left'));
-    }
+    if (_isDragging) _endDrag();
     _pointerPositions.remove(e.pointer);
     if (_pointerPositions.isEmpty) {
       if (_gestureMode == _GestureMode.scroll) {
@@ -290,10 +314,7 @@ class _TrackpadState extends State<Trackpad> {
   void _onPointerCancel(PointerCancelEvent e) {
     _holdTimer?.cancel();
     _pendingScroll = Offset.zero;
-    if (_isDragging) {
-      _isDragging = false;
-      widget.onMessage(RemoDeckMessage.mouseUp('left'));
-    }
+    if (_isDragging) _endDrag();
     _pointerPositions.remove(e.pointer);
     if (_pointerPositions.isEmpty) {
       _resetGesture();
@@ -335,10 +356,7 @@ class _TrackpadState extends State<Trackpad> {
       onPointerCancel: _onPointerCancel,
       child: GestureDetector(
         // Tap → left click
-        onTap: () {
-          Haptics.light();
-          _sendClick('left');
-        },
+        onTap: _onTap,
         onDoubleTap: _sendDoubleClick,
         child: Container(
           width: double.infinity,
