@@ -301,6 +301,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get version => 'バージョン';
 
   @override
+  String get adPrivacySettings => '広告のプライバシー設定';
+
+  @override
   String get privacyPolicy => 'プライバシーポリシー';
 
   @override

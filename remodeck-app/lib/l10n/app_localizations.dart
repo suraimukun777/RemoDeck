@@ -668,6 +668,12 @@ abstract class AppLocalizations {
   /// **'バージョン'**
   String get version;
 
+  /// No description provided for @adPrivacySettings.
+  ///
+  /// In ja, this message translates to:
+  /// **'広告のプライバシー設定'**
+  String get adPrivacySettings;
+
   /// No description provided for @privacyPolicy.
   ///
   /// In ja, this message translates to:

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -87,6 +88,8 @@ void main() {
     SessionStatus? status,
     Map<String, Object> prefsInit = const {},
     List<PairedMac> macs = const [],
+    ValueListenable<bool>? adPrivacyRequired,
+    Future<void> Function()? onAdPrivacyOptions,
   }) async {
     SharedPreferences.setMockInitialValues(prefsInit);
     prefs = await SharedPreferences.getInstance();
@@ -115,6 +118,8 @@ void main() {
           identity: identity,
           onPairedChanged: () => refreshes++,
           openUrl: (u) async => opened.add(u),
+          adPrivacyRequired: adPrivacyRequired,
+          onAdPrivacyOptions: onAdPrivacyOptions,
         ),
       ),
     );
@@ -339,6 +344,28 @@ void main() {
     expect(find.text(ja.proPurchased), findsOneWidget);
     expect(find.textContaining('広告を消す'), findsNothing);
     expect(find.text(ja.restorePurchases), findsNothing);
+  });
+
+  testWidgets('ad privacy row appears only where UMP requires it', (t) async {
+    final required = ValueNotifier(false);
+    var opened = 0;
+    await pump(
+      t,
+      adPrivacyRequired: required,
+      onAdPrivacyOptions: () async => opened++,
+    );
+    expect(find.text(ja.adPrivacySettings), findsNothing);
+    required.value = true;
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(
+      find.text(ja.support),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text(ja.adPrivacySettings));
+    await t.pump();
+    expect(opened, 1);
   });
 
   testWidgets('about links open privacy and support', (t) async {

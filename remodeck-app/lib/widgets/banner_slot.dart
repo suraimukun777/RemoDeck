@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
@@ -9,9 +10,17 @@ import '../theme.dart';
 /// keeps a gap above the ad so it is never right against the action bar
 /// (AdMob prohibits placements that invite accidental clicks).
 class BannerSlot extends StatefulWidget {
-  const BannerSlot({super.key, required this.adUnitId, required this.child});
+  const BannerSlot({
+    super.key,
+    required this.adUnitId,
+    required this.child,
+    this.enabled,
+  });
 
   final String adUnitId;
+
+  /// Ads may be requested (ad consent, UMP). Null: always.
+  final ValueListenable<bool>? enabled;
   final Widget child;
 
   /// Space between the app's controls and the ad.
@@ -26,6 +35,38 @@ class _BannerSlotState extends State<BannerSlot> {
   bool _loaded = false;
   double? _width;
 
+  bool get _enabled => widget.enabled?.value ?? true;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.enabled?.addListener(_onEnabledChanged);
+  }
+
+  @override
+  void didUpdateWidget(BannerSlot old) {
+    super.didUpdateWidget(old);
+    if (old.enabled != widget.enabled) {
+      old.enabled?.removeListener(_onEnabledChanged);
+      widget.enabled?.addListener(_onEnabledChanged);
+      _onEnabledChanged();
+    }
+  }
+
+  void _onEnabledChanged() {
+    if (_enabled) {
+      final w = _width;
+      if (w != null && _ad == null) _load(w);
+    } else if (_ad != null) {
+      final ad = _ad;
+      setState(() {
+        _ad = null;
+        _loaded = false;
+      });
+      ad?.dispose();
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -37,7 +78,7 @@ class _BannerSlotState extends State<BannerSlot> {
   }
 
   Future<void> _load(double width) async {
-    if (widget.adUnitId.isEmpty) return;
+    if (widget.adUnitId.isEmpty || !_enabled) return;
     final size = await AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(
       width.truncate(),
     );
@@ -72,6 +113,7 @@ class _BannerSlotState extends State<BannerSlot> {
 
   @override
   void dispose() {
+    widget.enabled?.removeListener(_onEnabledChanged);
     _ad?.dispose();
     super.dispose();
   }

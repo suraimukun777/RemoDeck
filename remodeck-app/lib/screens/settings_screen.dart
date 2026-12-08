@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:remodeck/l10n/messages.dart';
@@ -35,6 +36,8 @@ class SettingsScreen extends StatefulWidget {
     this.purchaseService,
     this.onPairedChanged,
     this.openUrl = _launch,
+    this.adPrivacyRequired,
+    this.onAdPrivacyOptions,
   });
 
   final SettingsStore settingsStore;
@@ -47,6 +50,10 @@ class SettingsScreen extends StatefulWidget {
   /// Called after a paired Mac was forgotten (refreshes discovery).
   final VoidCallback? onPairedChanged;
   final Future<void> Function(String url) openUrl;
+
+  /// Ad consent (UMP): the row to change it shows only while this is true.
+  final ValueListenable<bool>? adPrivacyRequired;
+  final Future<void> Function()? onAdPrivacyOptions;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -259,6 +266,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
               title: _label(_l.privacyPolicy),
               onTap: () => widget.openUrl(kPrivacyUrl),
             ),
+            if (widget.adPrivacyRequired != null &&
+                widget.onAdPrivacyOptions != null)
+              ValueListenableBuilder<bool>(
+                valueListenable: widget.adPrivacyRequired!,
+                builder:
+                    (context, required, _) =>
+                        required
+                            ? Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _divider,
+                                ListTile(
+                                  title: _label(_l.adPrivacySettings),
+                                  onTap: widget.onAdPrivacyOptions,
+                                ),
+                              ],
+                            )
+                            : const SizedBox.shrink(),
+              ),
             _divider,
             ListTile(
               title: _label(_l.support),

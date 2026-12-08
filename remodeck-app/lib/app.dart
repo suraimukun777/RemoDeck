@@ -267,6 +267,8 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
     paired: _pairedMacs,
     identity: _identity,
     onPairedChanged: _discovery.refresh,
+    adPrivacyRequired: _adService?.privacyOptionsRequired,
+    onAdPrivacyOptions: _adService?.showPrivacyOptions,
   );
 
   @override
@@ -297,6 +299,7 @@ class _RemoDeckAppState extends State<RemoDeckApp> with WidgetsBindingObserver {
                   ? child ?? const SizedBox.shrink()
                   : BannerSlot(
                     adUnitId: AdService.bannerAdUnitId,
+                    enabled: _adService!.adsAllowed,
                     child: child,
                   ),
       home: SessionListener(
