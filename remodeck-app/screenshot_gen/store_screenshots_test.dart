@@ -74,7 +74,7 @@ class _Session implements RemoteSession {
 
 class _Purchase implements PurchaseGateway {
   @override
-  String get price => en ? r'$2.99' : '¥480';
+  String? get price => en ? r'$2.99' : '¥480';
   @override
   Stream<PurchaseEvent> get statusStream => const Stream.empty();
   @override
@@ -107,9 +107,11 @@ Future<void> _loadFonts() async {
   // Tests render with Roboto (Android default); back it with a CJK font so
   // Japanese is real glyphs. Bold weights come from W6.
   await reg('Roboto', [cjkFont]);
-  final root = Platform.environment['FLUTTER_ROOT'] ??
+  final root =
+      Platform.environment['FLUTTER_ROOT'] ??
       File(Platform.resolvedExecutable).parent.parent.parent.parent.path;
-  final icons = '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+  final icons =
+      '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
   await reg('MaterialIcons', [icons]);
 }
 
@@ -136,7 +138,8 @@ Future<void> _view(WidgetTester t) async {
 Future<void> _shot(WidgetTester t, String name) async {
   await t.pump(const Duration(milliseconds: 600));
   await t.runAsync(() async {
-    final ro = _boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final ro =
+        _boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     Directory(outDir).createSync(recursive: true);
     final img = await ro.toImage(pixelRatio: 3.0);
     final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
@@ -157,27 +160,53 @@ void main() {
     final browser = _Browser();
     final discovery = DiscoveryService(browser, store);
     final session = _Session(SessionStatus.idle);
-    await t.pumpWidget(_app(SessionListener(
-      session: session,
-      child: ConnectFlow(
-        session: session,
-        discovery: discovery,
-        paired: store,
-        prefs: prefs,
-        openUrl: (_) async {},
+    await t.pumpWidget(
+      _app(
+        SessionListener(
+          session: session,
+          child: ConnectFlow(
+            session: session,
+            discovery: discovery,
+            paired: store,
+            prefs: prefs,
+            openUrl: (_) async {},
+          ),
+        ),
       ),
-    )));
+    );
     await t.pump();
-    browser.emit(MacEndpoint(name: macName, host: '10.0.0.2', port: 8765, id: id, txtVersion: '1'));
-    browser.emit(MacEndpoint(name: 'Studio Mac', host: '10.0.0.3', port: 8765, id: '0123456789abcdef', txtVersion: '1'));
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    browser.emit(
+      MacEndpoint(
+        name: macName,
+        host: '10.0.0.2',
+        port: 8765,
+        id: id,
+        txtVersion: '1',
+      ),
+    );
+    browser.emit(
+      MacEndpoint(
+        name: 'Studio Mac',
+        host: '10.0.0.3',
+        port: 8765,
+        id: '0123456789abcdef',
+        txtVersion: '1',
+      ),
+    );
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await t.pump();
     await _shot(t, '01-connect.png');
   });
 
   testWidgets('02 pairing', (t) async {
     await _view(t);
-    await t.pumpWidget(_app(PairingScreen(macName: 'Studio Mac', sas: '482913', onCancel: () {})));
+    await t.pumpWidget(
+      _app(
+        PairingScreen(macName: 'Studio Mac', sas: '482913', onCancel: () {}),
+      ),
+    );
     await _shot(t, '02-pairing.png');
   });
 
@@ -185,13 +214,22 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     await _view(t);
-    await t.pumpWidget(_app(ControlScreen(
-      session: _Session(const SessionStatus(
-          state: SessionState.connected, macName: macName, macOs: 'macos')),
-      settings: SettingsStore(prefs),
-      onOpenSettings: () {},
-      trackpadTouching: ValueNotifier(false),
-    )));
+    await t.pumpWidget(
+      _app(
+        ControlScreen(
+          session: _Session(
+            const SessionStatus(
+              state: SessionState.connected,
+              macName: macName,
+              macOs: 'macos',
+            ),
+          ),
+          settings: SettingsStore(prefs),
+          onOpenSettings: () {},
+          trackpadTouching: ValueNotifier(false),
+        ),
+      ),
+    );
     await t.pump();
   }
 
@@ -225,35 +263,51 @@ void main() {
       await paired.save(_mac(2, 'Studio Mac'));
     });
     final identity = IdentityStore(kv, modelName: () async => 'iPhone 15');
-    await t.pumpWidget(_app(SettingsScreen(
-      settingsStore: SettingsStore(prefs),
-      proService: ProService(prefs),
-      purchaseService: _Purchase(),
-      session: _Session(SessionStatus.idle, paired),
-      paired: paired,
-      identity: identity,
-      openUrl: (_) async {},
-    )));
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await t.pumpWidget(
+      _app(
+        SettingsScreen(
+          settingsStore: SettingsStore(prefs),
+          proService: ProService(prefs),
+          purchaseService: _Purchase(),
+          session: _Session(SessionStatus.idle, paired),
+          paired: paired,
+          identity: identity,
+          openUrl: (_) async {},
+        ),
+      ),
+    );
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await t.pumpAndSettle();
     await _shot(t, '06-settings.png');
   });
 
   testWidgets('iap-review', (t) async {
     await _view(t);
-    await t.pumpWidget(_app(Builder(
-      builder: (c) => Scaffold(
-        body: Center(
-          child: TextButton(
-            onPressed: () => showDialog<void>(
-              context: c,
-              builder: (_) => UsageTimerDialog(onWatchAd: () {}, onUpgradePro: () {}),
-            ),
-            child: const Text('open'),
-          ),
+    await t.pumpWidget(
+      _app(
+        Builder(
+          builder:
+              (c) => Scaffold(
+                body: Center(
+                  child: TextButton(
+                    onPressed:
+                        () => showDialog<void>(
+                          context: c,
+                          builder:
+                              (_) => UsageTimerDialog(
+                                onWatchAd: () {},
+                                onUpgradePro: () {},
+                              ),
+                        ),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
         ),
       ),
-    )));
+    );
     await t.tap(find.text('open'));
     await t.pumpAndSettle();
     await _shot(t, 'iap-review.png');

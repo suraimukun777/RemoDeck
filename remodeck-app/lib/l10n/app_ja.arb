@@ -59,6 +59,7 @@
   "phoneToMac": "iPhone → Mac",
   "macToPhone": "Mac → iPhone",
   "clipboardEmpty": "クリップボードは空です",
+  "clipboardTooLarge": "長すぎて送れません（約6万文字まで）",
   "nothingReceived": "まだ受信していません",
   "copied": "コピーしました",
   "connectionConnected": "接続済み",
@@ -96,6 +97,7 @@
   "pairedPcs": "ペア済みの Mac",
   "noPairedPcs": "ペア済みの Mac はありません",
   "delete": "削除",
+  "removeAdsNoPrice": "広告を消す",
   "removeAds": "広告を消す — {price}",
   "@removeAds": {
     "placeholders": {

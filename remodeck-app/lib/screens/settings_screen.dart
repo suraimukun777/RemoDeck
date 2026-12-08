@@ -477,9 +477,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (_isPro) {
       return [ListTile(title: _label(_l.proPurchased))];
     }
-    final price = widget.purchaseService?.price ?? kFallbackPrice;
+    final price = widget.purchaseService?.price;
     return [
-      ListTile(title: _label(_l.removeAds(price)), onTap: _buy),
+      ListTile(
+        title: _label(
+          price == null ? _l.removeAdsNoPrice : _l.removeAds(price),
+        ),
+        onTap: _buy,
+      ),
       _divider,
       ListTile(title: _label(_l.restorePurchases), onTap: _restore),
     ];

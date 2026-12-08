@@ -21,7 +21,7 @@ class FakePurchase implements PurchaseGateway {
   int buys = 0;
   Object? throwOnBuy;
   @override
-  String get price => '¥480';
+  String? get price => '¥480';
   @override
   Stream<PurchaseEvent> get statusStream => ctl.stream;
   @override

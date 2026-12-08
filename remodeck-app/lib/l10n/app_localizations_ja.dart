@@ -167,6 +167,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get clipboardEmpty => 'クリップボードは空です';
 
   @override
+  String get clipboardTooLarge => '長すぎて送れません（約6万文字まで）';
+
+  @override
   String get nothingReceived => 'まだ受信していません';
 
   @override
@@ -276,6 +279,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get delete => '削除';
+
+  @override
+  String get removeAdsNoPrice => '広告を消す';
 
   @override
   String removeAds(String price) {

@@ -404,6 +404,12 @@ abstract class AppLocalizations {
   /// **'クリップボードは空です'**
   String get clipboardEmpty;
 
+  /// No description provided for @clipboardTooLarge.
+  ///
+  /// In ja, this message translates to:
+  /// **'長すぎて送れません（約6万文字まで）'**
+  String get clipboardTooLarge;
+
   /// No description provided for @nothingReceived.
   ///
   /// In ja, this message translates to:
@@ -625,6 +631,12 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'削除'**
   String get delete;
+
+  /// No description provided for @removeAdsNoPrice.
+  ///
+  /// In ja, this message translates to:
+  /// **'広告を消す'**
+  String get removeAdsNoPrice;
 
   /// No description provided for @removeAds.
   ///

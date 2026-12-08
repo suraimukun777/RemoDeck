@@ -24,6 +24,9 @@ abstract class WireSocket {
   Future<void> close();
 }
 
+/// Largest handshake text frame either side may send (§2).
+const maxHandshakeBytes = 4096;
+
 typedef WireConnector = Future<WireSocket> Function(Uri uri);
 
 /// Production connector: `web_socket_channel`, 5 s connect timeout (§4.9),
@@ -171,7 +174,8 @@ class SessionStatus {
   @override
   String toString() =>
       'SessionStatus(${state.name}, mac=$macName, failure=${failure?.name}, '
-      'busy=$busyHolder, sas=$sas, perm=$macPermissionMissing)';
+      'busy=$busyHolder, sas=${sas == null ? null : '<hidden>'}, '
+      'perm=$macPermissionMissing)';
 }
 
 enum _Phase {
@@ -290,10 +294,16 @@ class RemoteSession {
   /// Saving the paired Mac failed this session (sticky [SessionFailure.storageFailed]).
   bool _saveFailed = false;
 
-  void _resetFlags() {
+  /// The Mac whose save failed; following it to a new address keeps the warning.
+  String? _saveFailedFor;
+
+  void _resetFlags({String? keepSaveFailedFor}) {
     _busyParked = false;
     _clearPendingTakeover();
-    _saveFailed = false;
+    if (keepSaveFailedFor == null || keepSaveFailedFor != _saveFailedFor) {
+      _saveFailed = false;
+      _saveFailedFor = null;
+    }
   }
 
   Stream<SessionStatus> get status => _statusCtl.stream;
@@ -353,7 +363,7 @@ class RemoteSession {
   Future<void> resume(PairedMac mac, MacEndpoint at) async {
     _target = _Target(mac, at);
     _cancelRetry();
-    _resetFlags();
+    _resetFlags(keepSaveFailedFor: mac.id);
     _retryIndex = 0;
     _emit(
       SessionStatus(
@@ -587,9 +597,14 @@ class RemoteSession {
 
   Future<void> _onHandshakeReply(_Conn c, dynamic d) async {
     if (d is! String) return _fail(c, SessionFailure.protocolError);
+    final bytes = utf8.encode(d);
+    // Handshake text frames are at most 4096 bytes (§2).
+    if (bytes.length > maxHandshakeBytes) {
+      return _fail(c, SessionFailure.protocolError);
+    }
     final HandshakeReply reply;
     try {
-      reply = HandshakeReply.decodeBytes(utf8.encode(d));
+      reply = HandshakeReply.decodeBytes(bytes);
     } on WireException catch (e) {
       return _fail(
         c,
@@ -762,6 +777,7 @@ class RemoteSession {
       ) {
         // Surface it; this session keeps working from memory.
         _saveFailed = true;
+        _saveFailedFor = p.id;
         if (identical(_target?.mac, p)) {
           _update(
             state: _current.state,

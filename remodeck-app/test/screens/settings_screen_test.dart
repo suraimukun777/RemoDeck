@@ -39,7 +39,7 @@ class FakeSession implements RemoteSession {
 class FakePurchase implements PurchaseGateway {
   FakePurchase(this.price);
   @override
-  final String price;
+  final String? price;
   int buys = 0, restores = 0;
   bool throwOnBuy = false, restoreResult = true;
   final ctl = StreamController<PurchaseEvent>.broadcast();
@@ -255,17 +255,18 @@ void main() {
     expect(await identity.displayName(), 'My Phone');
   });
 
-  testWidgets('pro section shows store price, fallback \$2.99', (t) async {
+  testWidgets('pro section shows the store price', (t) async {
     await pump(t, purchase: FakePurchase('¥480'));
     expect(find.text('広告を消す — ¥480'), findsOneWidget);
     expect(find.text(ja.restorePurchases), findsOneWidget);
   });
 
-  testWidgets('pro section falls back to \$2.99 without a store price', (
+  testWidgets('pro section shows no made-up price without a store price', (
     t,
   ) async {
     await pump(t);
-    expect(find.text('広告を消す — \$2.99'), findsOneWidget);
+    expect(find.text('広告を消す'), findsOneWidget);
+    expect(find.textContaining('\$'), findsNothing);
   });
 
   testWidgets('pro buttons call the purchase service', (t) async {
@@ -287,7 +288,7 @@ void main() {
 
   testWidgets('no purchase service shows unavailable message', (t) async {
     await pump(t);
-    await t.tap(find.text('広告を消す — \$2.99'));
+    await t.tap(find.text('広告を消す'));
     await t.pump();
     expect(find.text(ja.purchaseUnavailable), findsOneWidget);
     await t.pumpAndSettle(const Duration(seconds: 5));

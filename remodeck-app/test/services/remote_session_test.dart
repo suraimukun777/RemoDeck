@@ -40,6 +40,9 @@ class FakeMac {
   String? plaintextError;
   bool permissionMissing = false;
 
+  /// Extra bytes appended to `hello_ack.name` (oversized-frame tests).
+  int ackNamePad = 0;
+
   /// If set, `hello_ack` carries this key instead (a different Mac).
   SimpleKeyPair? impostor;
   bool reachable = true;
@@ -179,7 +182,7 @@ class MacConn {
         final ack = jsonEncode({
           'type': 'hello_ack',
           'v': 1,
-          'name': mac.name,
+          'name': mac.name + 'x' * mac.ackNamePad,
           'os': 'macos',
           'id': macIdFromPublicKey(spub),
           's': base64Encode(spub),
@@ -921,6 +924,42 @@ void main() {
       });
     },
   );
+
+  test('storageFailed survives following the same Mac to a new address', () {
+    runH((h) {
+      h.kv.failMacWrites = true;
+      h.session.pair(h.endpoint);
+      h.settle();
+      expect(h.now.failure, SessionFailure.storageFailed);
+      final p = PairedMac(
+        id: h.mac.id,
+        name: h.mac.name,
+        publicKey: h.mac.staticPub,
+        pairedAt: DateTime.utc(2026),
+      );
+      h.session.resume(p, h.endpoint);
+      h.settle();
+      expect(h.now.state, SessionState.connected);
+      expect(h.now.failure, SessionFailure.storageFailed);
+    });
+  });
+
+  test('hello_ack over 4096 bytes is a protocol error (§2)', () {
+    runH((h) {
+      h.mac.ackNamePad = 4096;
+      h.session.pair(h.endpoint);
+      h.settle();
+      expect(h.now.failure, SessionFailure.protocolError);
+    });
+  });
+
+  test('status text never contains the confirmation code', () {
+    const s = SessionStatus(
+      state: SessionState.awaitingApproval,
+      sas: '493027',
+    );
+    expect(s.toString(), isNot(contains('493027')));
+  });
 
   test('transient Keychain read error → unreachable, keeps retrying', () {
     runH((h) {

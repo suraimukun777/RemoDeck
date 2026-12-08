@@ -73,7 +73,7 @@ class _Session implements RemoteSession {
 
 class _Purchase implements PurchaseGateway {
   @override
-  String get price => '¥480';
+  String? get price => '¥480';
   @override
   Stream<PurchaseEvent> get statusStream => const Stream.empty();
   @override

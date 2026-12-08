@@ -175,6 +175,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clipboardEmpty => 'Clipboard is empty';
 
   @override
+  String get clipboardTooLarge =>
+      'Too long to send (about 60,000 characters max)';
+
+  @override
   String get nothingReceived => 'Nothing received yet';
 
   @override
@@ -284,6 +288,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get delete => 'Delete';
+
+  @override
+  String get removeAdsNoPrice => 'Remove Ads';
 
   @override
   String removeAds(String price) {

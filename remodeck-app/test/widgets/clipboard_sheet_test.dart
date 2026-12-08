@@ -76,4 +76,15 @@ void main() {
     expect(sent, isEmpty);
     expect(find.text(ja.clipboardEmpty), findsOneWidget);
   });
+
+  testWidgets('too large for one frame: nothing sent, the sheet says so', (
+    t,
+  ) async {
+    clip = 'a' * 70000;
+    final sent = await pump(t);
+    await t.tap(find.text(ja.sendToMac));
+    await t.pumpAndSettle();
+    expect(sent, isEmpty);
+    expect(find.text(ja.clipboardTooLarge), findsOneWidget);
+  });
 }

@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:remodeck/models/message.dart';
+import 'package:remodeck/protocol/frame_cipher.dart';
 import 'package:remodeck/l10n/messages.dart';
 import 'package:remodeck/theme.dart';
 
@@ -25,6 +28,7 @@ class _ClipboardSheetState extends State<ClipboardSheet> {
   /// when the user taps send, so iOS shows its paste notice only then.
   String? _sent;
   bool _sentEmpty = false;
+  bool _tooLarge = false;
 
   RemoDeckColors get _c => RemoDeckColors.of(context);
   AppLocalizations get _l => AppLocalizations.of(context);
@@ -33,12 +37,18 @@ class _ClipboardSheetState extends State<ClipboardSheet> {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final text = data?.text ?? '';
     if (!mounted) return;
+    final message = RemoDeckMessage.clipboardSync(text);
+    // The session drops a message that doesn't fit one encrypted frame
+    // (§5.1); say so here instead of looking as if it was sent.
+    final tooLarge =
+        utf8.encode(message.toJson()).length > FrameCipher.maxPlaintextBytes;
     setState(() {
       _sentEmpty = text.isEmpty;
-      _sent = text.isEmpty ? null : text;
+      _tooLarge = tooLarge;
+      _sent = text.isEmpty || tooLarge ? null : text;
     });
-    if (text.isEmpty) return;
-    widget.onMessage(RemoDeckMessage.clipboardSync(text));
+    if (text.isEmpty || tooLarge) return;
+    widget.onMessage(message);
   }
 
   Future<void> _copyToPhone() async {
@@ -69,7 +79,11 @@ class _ClipboardSheetState extends State<ClipboardSheet> {
                   icon: Icons.phone_android,
                   content:
                       _sent ??
-                      (_sentEmpty ? _l.clipboardEmpty : _l.clipboardSendHint),
+                      (_tooLarge
+                          ? _l.clipboardTooLarge
+                          : _sentEmpty
+                          ? _l.clipboardEmpty
+                          : _l.clipboardSendHint),
                   isPlaceholder: _sent == null,
                   buttonLabel: _l.sendToMac,
                   buttonIcon: Icons.upload,

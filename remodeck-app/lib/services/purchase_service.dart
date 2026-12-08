@@ -7,7 +7,8 @@ enum PurchaseEvent { activated, pending, failed, canceled, error, unavailable }
 
 /// What the settings screen needs from the store.
 abstract class PurchaseGateway {
-  String get price;
+  /// The store's localized price; null until the store returns it.
+  String? get price;
 
   /// Every store event, including ones the store delivers on its own
   /// (unfinished transactions at launch).
@@ -21,9 +22,6 @@ abstract class PurchaseGateway {
   /// True if a previous purchase was restored.
   Future<bool> restorePurchases();
 }
-
-/// Shown until the store returns the real localized price.
-const kFallbackPrice = '\$2.99';
 
 class PurchaseService implements PurchaseGateway {
   static const _proProductId = 'remodeck_pro';
@@ -46,7 +44,7 @@ class PurchaseService implements PurchaseGateway {
   ProductDetails? _proProduct;
   bool get isAvailable => _proProduct != null;
   @override
-  String get price => _proProduct?.price ?? kFallbackPrice;
+  String? get price => _proProduct?.price;
 
   PurchaseService(this._proService, {InAppPurchase? iap})
     : _iap = iap ?? InAppPurchase.instance;
