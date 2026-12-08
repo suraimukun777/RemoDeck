@@ -35,7 +35,6 @@ class ControlScreen extends StatefulWidget {
 class _ControlScreenState extends State<ControlScreen> {
   late SessionStatus _status = widget.session.current;
   final _lastFromMac = ValueNotifier<String?>(null);
-  final _mediaPlaying = ValueNotifier(false);
   StreamSubscription<SessionStatus>? _statusSub;
   StreamSubscription<String>? _clipSub;
 
@@ -62,7 +61,6 @@ class _ControlScreenState extends State<ControlScreen> {
     _statusSub?.cancel();
     _clipSub?.cancel();
     _lastFromMac.dispose();
-    _mediaPlaying.dispose();
     super.dispose();
   }
 
@@ -145,13 +143,7 @@ class _ControlScreenState extends State<ControlScreen> {
                           _shortcutsOpen = !_shortcutsOpen;
                           if (_shortcutsOpen) _keyboardOpen = false;
                         }),
-                    onMedia:
-                        () => _sheet(
-                          (_) => MediaSheet(
-                            onMessage: _send,
-                            playing: _mediaPlaying,
-                          ),
-                        ),
+                    onMedia: () => _sheet((_) => MediaSheet(onMessage: _send)),
                     onClipboard:
                         () => _sheet(
                           (_) => ClipboardSheet(

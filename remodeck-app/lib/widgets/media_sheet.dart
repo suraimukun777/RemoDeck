@@ -9,28 +9,13 @@ import 'package:remodeck/theme.dart';
 class MediaSheet extends StatefulWidget {
   final void Function(RemoDeckMessage message) onMessage;
 
-  /// Whether the last play/pause press started playback. The Mac's real
-  /// playback state can't be read, so this only mirrors this button; the
-  /// owner keeps it so the icon survives closing and reopening the sheet.
-  final ValueNotifier<bool>? playing;
-
-  const MediaSheet({super.key, required this.onMessage, this.playing});
+  const MediaSheet({super.key, required this.onMessage});
 
   @override
   State<MediaSheet> createState() => _MediaSheetState();
 }
 
 class _MediaSheetState extends State<MediaSheet> {
-  late final ValueNotifier<bool> _ownPlaying = ValueNotifier(false);
-
-  ValueNotifier<bool> get _playing => widget.playing ?? _ownPlaying;
-
-  @override
-  void dispose() {
-    _ownPlaying.dispose();
-    super.dispose();
-  }
-
   RemoDeckColors get _c => RemoDeckColors.of(context);
 
   void _sendMedia(String action) {
@@ -54,18 +39,22 @@ class _MediaSheetState extends State<MediaSheet> {
                 size: 48,
               ),
               const SizedBox(width: 24),
-              ValueListenableBuilder<bool>(
-                valueListenable: _playing,
-                builder:
-                    (context, playing, _) => _controlButton(
-                      icon: playing ? Icons.pause : Icons.play_arrow,
-                      onPressed: () {
-                        _sendMedia('play_pause');
-                        _playing.value = !playing;
-                      },
-                      size: 64,
-                      isPrimary: true,
-                    ),
+              // The Mac's playback state can't be read, so this shows both
+              // symbols like a keyboard's play/pause key instead of
+              // guessing which one applies.
+              _controlButton(
+                key: const Key('media_play_pause'),
+                icon: Icons.play_arrow,
+                iconWidget: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.play_arrow, size: 24),
+                    Icon(Icons.pause, size: 20),
+                  ],
+                ),
+                onPressed: () => _sendMedia('play_pause'),
+                size: 64,
+                isPrimary: true,
               ),
               const SizedBox(width: 24),
               _controlButton(
@@ -105,16 +94,19 @@ class _MediaSheetState extends State<MediaSheet> {
   }
 
   Widget _controlButton({
+    Key? key,
     required IconData icon,
+    Widget? iconWidget,
     required VoidCallback onPressed,
     required double size,
     bool isPrimary = false,
   }) {
     return SizedBox(
+      key: key,
       width: size,
       height: size,
       child: IconButton(
-        icon: Icon(icon, size: size * 0.6),
+        icon: iconWidget ?? Icon(icon, size: size * 0.6),
         onPressed: () {
           Haptics.medium();
           onPressed();

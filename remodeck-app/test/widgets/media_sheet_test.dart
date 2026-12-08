@@ -71,38 +71,24 @@ void main() {
     expect(find.byType(Slider), findsNothing);
   });
 
-  testWidgets('play button shows pause after a press, play after the next', (
+  testWidgets('play button shows play and pause together, before and after', (
     tester,
   ) async {
-    final sent = <String>[];
-    final playing = ValueNotifier(false);
     await tester.pumpWidget(
-      harness(
-        Scaffold(
-          body: MediaSheet(
-            onMessage:
-                (m) => sent.add(jsonDecode(m.toJson())['action'] as String),
-            playing: playing,
-          ),
-        ),
-      ),
+      harness(Scaffold(body: MediaSheet(onMessage: (_) {}))),
     );
-    expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.play_arrow));
-    await tester.pump();
-    expect(find.byIcon(Icons.pause), findsOneWidget);
-    expect(playing.value, isTrue);
-    await tester.tap(find.byIcon(Icons.pause));
-    await tester.pump();
-    expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-    expect(sent, ['play_pause', 'play_pause']);
-  });
-
-  testWidgets('reopening the sheet keeps the play/pause icon', (tester) async {
-    final playing = ValueNotifier(true);
-    await tester.pumpWidget(
-      harness(Scaffold(body: MediaSheet(onMessage: (_) {}, playing: playing))),
-    );
-    expect(find.byIcon(Icons.pause), findsOneWidget);
+    final button = find.byKey(const Key('media_play_pause'));
+    for (var i = 0; i < 2; i++) {
+      expect(
+        find.descendant(of: button, matching: find.byIcon(Icons.play_arrow)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: button, matching: find.byIcon(Icons.pause)),
+        findsOneWidget,
+      );
+      await tester.tap(button);
+      await tester.pump();
+    }
   });
 }
