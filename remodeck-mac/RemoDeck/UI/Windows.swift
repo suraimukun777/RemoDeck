@@ -8,7 +8,8 @@ final class WindowCoordinator {
     private var windows: [String: NSWindow] = [:]
 
     func showOnboarding(model: AppModel) {
-        show("onboarding", title: String(localized: "Set Up RemoDeck")) { OnboardingView(model: model) }
+        show("onboarding", title: String(localized: "Set Up RemoDeck"),
+             onClose: { model.commitFirstLaunchLoginItemChoice() }) { OnboardingView(model: model) }
     }
     func showTrustedDevices(model: AppModel) {
         show("trusted", title: String(localized: "Trusted Devices")) { TrustedDevicesView(model: model) }
@@ -18,15 +19,16 @@ final class WindowCoordinator {
     }
     func closeOnboarding() { windows["onboarding"]?.close() }
 
-    /// First launch only.
+    /// First launch only (or until the login-item choice has been made, e.g. after quitting mid-setup).
     func showOnboardingIfFirstLaunch(model: AppModel) {
         let key = "didShowOnboarding"
-        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        guard !UserDefaults.standard.bool(forKey: key) || model.loginItemChoicePending else { return }
         UserDefaults.standard.set(true, forKey: key)
         showOnboarding(model: model)
     }
 
-    private func show<V: View>(_ id: String, title: String, @ViewBuilder content: () -> V) {
+    private func show<V: View>(_ id: String, title: String, onClose: (() -> Void)? = nil,
+                               @ViewBuilder content: () -> V) {
         NSApp.activate(ignoringOtherApps: true)
         if let w = windows[id] {
             w.makeKeyAndOrderFront(nil)
@@ -40,7 +42,10 @@ final class WindowCoordinator {
         w.center()
         windows[id] = w
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.windows[id] = nil }
+            MainActor.assumeIsolated {
+                self?.windows[id] = nil
+                onClose?()
+            }
         }
         w.makeKeyAndOrderFront(nil)
     }

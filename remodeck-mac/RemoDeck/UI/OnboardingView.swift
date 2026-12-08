@@ -29,6 +29,11 @@ struct OnboardingView: View {
                 Button(String(localized: "Done")) { WindowCoordinator.shared.closeOnboarding() }
                     .keyboardShortcut(.defaultAction)
             }
+            if model.loginItemChoicePending {
+                Divider()
+                Toggle(String(localized: "Open RemoDeck when you log in"), isOn: $model.firstLaunchLoginItemChoice)
+                    .toggleStyle(.checkbox)
+            }
         }
         .padding(24)
         .frame(width: 400)

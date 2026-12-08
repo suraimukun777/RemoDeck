@@ -43,8 +43,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.remodeck.mac
         PRODUCT_NAME: RemoDeck
-        MARKETING_VERSION: "1.0.1"
-        CURRENT_PROJECT_VERSION: "4"
+        MARKETING_VERSION: "1.0.2"
+        CURRENT_PROJECT_VERSION: "5"
         DEVELOPMENT_TEAM: N9DQ8RB7VC
         CODE_SIGN_STYLE: Automatic
         ENABLE_HARDENED_RUNTIME: YES

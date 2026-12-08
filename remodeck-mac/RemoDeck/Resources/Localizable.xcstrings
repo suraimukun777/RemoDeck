@@ -641,6 +641,22 @@
           }
         }
       }
+    },
+    "Open RemoDeck when you log in": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open RemoDeck when you log in"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac にログインしたときに RemoDeck を起動"
+          }
+        }
+      }
     }
   }
 }

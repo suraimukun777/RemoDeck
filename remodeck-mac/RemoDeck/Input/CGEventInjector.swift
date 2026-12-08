@@ -147,8 +147,11 @@ final class CGEventInjector: InputInjector {
         }
     }
 
-    /// Each chunk (≤ 20 UTF-16 units, see TextChunker) is typed as one keyDown/keyUp pair carrying
-    /// the Unicode string, so IME-free Japanese and emoji arrive intact. The clipboard is never used.
+    /// Each chunk is one grapheme cluster (see TextChunker) and is typed as its own keyDown/keyUp
+    /// pair carrying the Unicode string: apps that read only the first character of a key event
+    /// (Electron/Chromium, Java, some terminals) still get every character, and IME-free Japanese
+    /// and emoji arrive intact. Posted back to back in order without delays, so even the largest
+    /// message (~64 KB) takes only a short while on the server queue. The clipboard is never used.
     private func text(_ chunks: [String]) {
         for chunk in chunks {
             let units = Array(chunk.utf16)

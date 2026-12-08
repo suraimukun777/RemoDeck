@@ -33,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let checker = UpdateChecker(model: model)
         updateChecker = checker
         checker.start()
-        model.enableLoginItemOnFirstLaunch()
+        model.prepareLoginItemOnLaunch()
         WindowCoordinator.shared.showOnboardingIfFirstLaunch(model: model)
         guard model.trustLoaded else { return }   // status already .failed
         let identity: Curve25519.KeyAgreement.PrivateKey

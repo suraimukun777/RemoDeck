@@ -17,6 +17,10 @@ final class AppModel: ObservableObject {
     var updateURL: URL?                        // https download page from version.json
     @Published var macId: String?
     @Published var loginItemEnabled = false
+    /// True until the user has made the first-launch "open at login" choice.
+    @Published var loginItemChoicePending = false
+    /// The onboarding checkbox value (default on); applied when onboarding closes.
+    @Published var firstLaunchLoginItemChoice = true
     /// Mac to iPhone clipboard sync (default on). Read from UserDefaults on the server queue; iPhone to Mac is unaffected.
     @Published var sendClipboard: Bool = AppModel.sendClipboardEnabled {
         didSet { UserDefaults.standard.set(sendClipboard, forKey: Self.sendClipboardKey) }
@@ -95,6 +99,11 @@ extension AppModel {
     }
 
     func setLoginItem(_ on: Bool) {
+        // Any explicit change (menu toggle or onboarding) settles the first-launch choice.
+        if loginItemChoicePending {
+            loginItemChoicePending = false
+            UserDefaults.standard.set(true, forKey: Self.didSetUpLoginItemKey)
+        }
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             loginItemError = nil
@@ -104,14 +113,24 @@ extension AppModel {
         refreshLoginItem()
     }
 
-    /// Enables the login item on the very first launch only.
-    func enableLoginItemOnFirstLaunch() {
-        let key = "didSetUpLoginItem"
-        if !UserDefaults.standard.bool(forKey: key) {
-            UserDefaults.standard.set(true, forKey: key)
+    static let didSetUpLoginItemKey = "didSetUpLoginItem"
+
+    /// On the very first launch the login item is not registered yet: the onboarding window
+    /// asks (checkbox, default on) and `commitFirstLaunchLoginItemChoice` applies it.
+    /// Users who already went through setup (key set by any earlier version) are left untouched.
+    func prepareLoginItemOnLaunch() {
+        refreshLoginItem()
+        loginItemChoicePending = !UserDefaults.standard.bool(forKey: Self.didSetUpLoginItemKey)
+    }
+
+    /// Called when the onboarding window closes; registers only if the user left the box checked.
+    func commitFirstLaunchLoginItemChoice() {
+        guard loginItemChoicePending else { return }
+        if firstLaunchLoginItemChoice {
             setLoginItem(true)
         } else {
-            refreshLoginItem()
+            loginItemChoicePending = false
+            UserDefaults.standard.set(true, forKey: Self.didSetUpLoginItemKey)
         }
     }
 }
