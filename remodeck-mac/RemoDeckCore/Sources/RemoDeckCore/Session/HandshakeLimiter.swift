@@ -7,14 +7,15 @@ public final class HandshakeLimiter {
     public static let maxPerIP = 2
     public static let deadline: TimeInterval = 5
 
-    private struct Entry { let id: UUID; let ip: String; let acceptedAt: Date }
+    private struct Entry { let id: UUID; let ip: String; let acceptedAt: TimeInterval }
     private var entries: [Entry] = []   // oldest first
     private let lock = NSLock()
 
     public init() {}
 
     /// Registers a new unconfirmed handshake; returns the ids of older ones to close silently.
-    public func accept(id: UUID, ip: String, now: Date) -> [UUID] {
+    /// `now` is monotonic seconds (`MonotonicClock.now()`), never the wall clock.
+    public func accept(id: UUID, ip: String, now: TimeInterval) -> [UUID] {
         lock.lock(); defer { lock.unlock() }
         var evict: [UUID] = []
         while entries.filter({ $0.ip == ip }).count >= Self.maxPerIP,
@@ -36,8 +37,8 @@ public final class HandshakeLimiter {
     }
 
     /// Handshakes unconfirmed for >= 5s. They stay tracked until `closed(id:)`.
-    public func expired(now: Date) -> [UUID] {
+    public func expired(now: TimeInterval) -> [UUID] {
         lock.lock(); defer { lock.unlock() }
-        return entries.filter { now.timeIntervalSince($0.acceptedAt) >= Self.deadline }.map(\.id)
+        return entries.filter { now - $0.acceptedAt >= Self.deadline }.map(\.id)
     }
 }

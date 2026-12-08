@@ -66,19 +66,23 @@ extension Session {
 }
 
 final class SessionTests: XCTestCase {
+    /// Wall clock (pairedAt/lastSeen) and monotonic clock (timeouts, rate limits) move separately.
     private var t = Date(timeIntervalSince1970: 50_000)
+    private var mono: TimeInterval = 50_000
+    private func advance(_ s: TimeInterval) { t += s; mono += s }
     private var trust: InMemoryTrustStore!
     private var arbiter: Arbiter!
     private let macKey = Curve25519.KeyAgreement.PrivateKey()
 
     override func setUp() {
         trust = InMemoryTrustStore()
-        arbiter = Arbiter(now: { [unowned self] in self.t })
+        arbiter = Arbiter(now: { [unowned self] in self.mono })
     }
 
     private func makeSession(permission: @escaping () -> Bool = { true }) -> Session {
         Session(macName: "MacBook Pro", identity: macKey, trust: trust, arbiter: arbiter,
-                now: { [unowned self] in self.t }, permissionGranted: permission)
+                now: { [unowned self] in self.t }, uptime: { [unowned self] in self.mono },
+                permissionGranted: permission)
     }
 
     private func texts(_ out: [Outbound]) -> [String] {
@@ -169,7 +173,7 @@ final class SessionTests: XCTestCase {
         let s = makeSession(); let p = FakePhone(mode: .pair)
         try handshake(s, p)
         _ = s.receive(p.confirm())
-        t += 61
+        advance(61)
         let out = s.tick()
         XCTAssertEqual(try p.open(binaries(out)[0]), .pairResult(approved: false, reason: "timeout"))
         XCTAssertTrue(out.contains(.cancelApproval))
@@ -177,15 +181,26 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(s.approvalDecided(true), [], "late decision after timeout is ignored")
     }
 
+    func test_approvalTimeoutIgnoresWallClockJumps() throws {
+        let s = makeSession(); let p = FakePhone(mode: .pair)
+        try handshake(s, p)
+        _ = s.receive(p.confirm())
+        t += 3600   // wall clock jumps forward: no early timeout
+        XCTAssertEqual(s.tick(), [])
+        t -= 7200   // and backwards: the 60s still elapse
+        mono += 60
+        XCTAssertEqual(try p.open(binaries(s.tick())[0]), .pairResult(approved: false, reason: "timeout"))
+    }
+
     func test_approvalTimeoutStartsAtDialog() throws {
         let s = makeSession(); let p = FakePhone(mode: .pair)
         try handshake(s, p)
-        t += 50   // slow handshake (server-side 5s limit is not Session's job)
+        advance(50)   // slow handshake (server-side 5s limit is not Session's job)
         XCTAssertEqual(s.tick(), [])
         _ = s.receive(p.confirm())
-        t += 59
+        advance(59)
         XCTAssertEqual(s.tick(), [])
-        t += 1
+        advance(1)
         XCTAssertEqual(try p.open(binaries(s.tick())[0]), .pairResult(approved: false, reason: "timeout"))
     }
 
@@ -217,7 +232,7 @@ final class SessionTests: XCTestCase {
             func touch(id: String, at: Date) throws {}
         }
         let s = Session(macName: "MacBook Pro", identity: macKey, trust: FailingStore(), arbiter: arbiter,
-                        now: { [unowned self] in self.t })
+                        now: { [unowned self] in self.t }, uptime: { [unowned self] in self.mono })
         let p = FakePhone(mode: .pair)
         try handshake(s, p)
         _ = s.receive(p.confirm())
@@ -250,7 +265,7 @@ final class SessionTests: XCTestCase {
             let s = makeSession()
             XCTAssertNotNil(try? HelloAck.decode(Data(texts(s.receive(FakePhone(mode: .pair).hello()))[0].utf8)))
             XCTAssertEqual(s.receive(.closed), [])   // dropped before confirm: slot freed, budget spent
-            t += 1
+            advance(1)
         }
         let out = makeSession().receive(FakePhone(mode: .pair).hello())
         XCTAssertEqual(plaintextError(out)?["code"] as? String, "pairing_limited")
@@ -422,9 +437,9 @@ final class SessionTests: XCTestCase {
         let sb = makeSession()
         try handshake(sb, pb)
         _ = sb.receive(pb.confirm())
-        t += 59
+        advance(59)
         XCTAssertEqual(sb.tick(), [])
-        t += 1
+        advance(1)
         XCTAssertEqual(sb.tick(), [.close])
     }
 

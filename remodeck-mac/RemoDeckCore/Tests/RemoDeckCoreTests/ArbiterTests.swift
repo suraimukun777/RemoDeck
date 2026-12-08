@@ -2,7 +2,7 @@ import XCTest
 @testable import RemoDeckCore
 
 final class ArbiterTests: XCTestCase {
-    private var t = Date(timeIntervalSince1970: 10_000)
+    private var t: TimeInterval = 10_000   // monotonic seconds
     private func make() -> Arbiter { Arbiter(now: { [unowned self] in self.t }) }
 
     func test_secondDeviceIsBusyUntilTakeover() {
@@ -112,8 +112,29 @@ final class ArbiterTests: XCTestCase {
     }
 }
 
+final class MonotonicClockTests: XCTestCase {
+    func test_neverGoesBackwards() {
+        var last = MonotonicClock.now()
+        for _ in 0..<1000 {
+            let n = MonotonicClock.now()
+            XCTAssertGreaterThanOrEqual(n, last)
+            last = n
+        }
+    }
+
+    func test_defaultArbiterUsesMonotonicClock() {
+        // Smoke test: the default clock drives the windows (budget is spent, not refunded).
+        let a = Arbiter()
+        for _ in 0..<Arbiter.pairingBudget {
+            guard case let .admit(tok) = a.beginPairing() else { return XCTFail("expected admit") }
+            a.endPairing(tok)
+        }
+        XCTAssertEqual(a.beginPairing(), .pairingLimited)
+    }
+}
+
 final class HandshakeLimiterTests: XCTestCase {
-    private let t0 = Date(timeIntervalSince1970: 10_000)
+    private let t0: TimeInterval = 10_000   // monotonic seconds
 
     func test_capEvictsOldestGlobally() {
         let l = HandshakeLimiter()

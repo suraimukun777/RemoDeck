@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 # Build, sign (Developer ID), notarize and staple RemoDeck for Mac as a DMG.
-# Usage: scripts/release.sh <version> [build-number]
-# Resume after a notary timeout (keeps the existing build):
+# Usage: scripts/release.sh <version> <build-number>
+#   The build number is required (no default) and should increase with every release.
+# Resume after a notary timeout (keeps the existing build; no build number needed):
 #   NOTARY_APP_ID=<submission-id> scripts/release.sh <version>
 # Output: <repo>/dist/RemoDeck-<version>.dmg
 set -euo pipefail
 
-VERSION="${1:?usage: release.sh <version> [build-number]}"
-BUILD_NUMBER="${2:-1}"
+usage() { echo "usage: scripts/release.sh <version> <build-number>" >&2; exit 2; }
+VERSION="${1:-}"
+BUILD_NUMBER="${2:-}"
+[[ -n "$VERSION" ]] || usage
+if [[ -z "${NOTARY_APP_ID:-}" ]]; then
+  [[ "$BUILD_NUMBER" =~ ^[1-9][0-9]*$ ]] || usage
+fi
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
 BUILD="$HERE/build/release"

@@ -35,7 +35,8 @@ final class CGEventInjector: InputInjector {
             let url = URL(fileURLWithPath: "/System/Applications/Mission Control.app")
             DispatchQueue.main.async { NSWorkspace.shared.open(url) }
         case .appSwitch:
-            key(48 /* kVK_Tab */, flags: .maskCommand)
+            // Same path as other shortcuts: Command goes down, Tab, Command comes up.
+            keyStroke(48 /* kVK_Tab */, modifiers: .command)
         }
     }
 
@@ -174,12 +175,16 @@ final class CGEventInjector: InputInjector {
         case .volumeDown: keyType = 1    // NX_KEYTYPE_SOUND_DOWN
         case .mute: keyType = 7          // NX_KEYTYPE_MUTE
         }
-        for down in [true, false] {
-            let flags = NSEvent.ModifierFlags(rawValue: down ? 0xA00 : 0xB00)
-            let e = NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: flags,
-                                       timestamp: 0, windowNumber: 0, context: nil, subtype: 8,
-                                       data1: (keyType << 16) | (down ? 0xA00 : 0xB00), data2: -1)
-            e?.cgEvent?.post(tap: .cghidEventTap)
+        // NSEvent is AppKit and not safe to build off the main thread (this runs on the server queue).
+        // Down and up are posted together in one main-queue block, so their order is unchanged.
+        DispatchQueue.main.async {
+            for down in [true, false] {
+                let flags = NSEvent.ModifierFlags(rawValue: down ? 0xA00 : 0xB00)
+                let e = NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: flags,
+                                           timestamp: 0, windowNumber: 0, context: nil, subtype: 8,
+                                           data1: (keyType << 16) | (down ? 0xA00 : 0xB00), data2: -1)
+                e?.cgEvent?.post(tap: .cghidEventTap)
+            }
         }
     }
 

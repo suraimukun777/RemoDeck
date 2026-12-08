@@ -21,6 +21,9 @@ final class AlertApprovalPresenter: ApprovalPresenting {
         allowBtn.keyEquivalent = ""
         deny.keyEquivalent = "\r"
         allowBtn.isEnabled = false
+        // Keyboard focus can never land on Allow, so Space (Full Keyboard Access) cannot approve either:
+        // Allow takes no first responder, and Deny is the window's initial and current first responder.
+        allowBtn.refusesFirstResponder = true
         allowBtn.target = self; allowBtn.action = #selector(allow)
         deny.target = self; deny.action = #selector(deny(_:))
         let work = DispatchWorkItem { [weak allowBtn] in allowBtn?.isEnabled = true }
@@ -51,7 +54,9 @@ final class AlertApprovalPresenter: ApprovalPresenting {
         a.layout()
         a.window.level = .floating
         a.window.center()
+        a.window.initialFirstResponder = deny
         a.window.makeKeyAndOrderFront(nil)
+        a.window.makeFirstResponder(deny)
     }
 
     func dismiss(id: UUID) {

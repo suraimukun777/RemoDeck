@@ -215,7 +215,7 @@ final class WebSocketServer {
         }
         connections[adapter.id] = adapter
         // §2: at most 8 unconfirmed handshakes, 2 per IP; the oldest ones are closed without a word.
-        for evicted in limiter.accept(id: adapter.id, ip: adapter.ip, now: Date()) {
+        for evicted in limiter.accept(id: adapter.id, ip: adapter.ip, now: MonotonicClock.now()) {
             connections[evicted]?.cancel()
         }
         adapter.start()
@@ -232,7 +232,7 @@ final class WebSocketServer {
     }
 
     private func onTimer() {
-        for id in limiter.expired(now: Date()) {   // §4.9: 5s from accept to confirm
+        for id in limiter.expired(now: MonotonicClock.now()) {   // §4.9: 5s from accept to confirm
             if let c = connections[id] { c.cancel() } else { limiter.closed(id: id) }
         }
         for c in Array(connections.values) { execute(c.session.tick(), for: c) }
@@ -325,7 +325,11 @@ final class WebSocketServer {
             case .input(let commands):
                 injector.perform(commands)
             case .deviceConnected(let name):
+                #if DEBUG
                 NSLog("RemoDeck: device connected: %@", name)
+                #else
+                NSLog("RemoDeck: device connected")   // the phone's user-chosen name stays out of release logs
+                #endif
                 activeId = adapter.id
                 clipboard.reset()
                 resetClipboardBaseline(for: adapter.id)

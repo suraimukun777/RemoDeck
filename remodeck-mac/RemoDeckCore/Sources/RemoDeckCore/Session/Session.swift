@@ -45,8 +45,8 @@ public final class Session {
         case waitHello
         case waitReveal(Hello, helloBytes: Data, helloAckBytes: Data, ephemeral: Curve25519.KeyAgreement.PrivateKey)
         case waitConfirm(Hello, remoteStatic: Data, sas: String)
-        case awaitApproval(Hello, remoteStatic: Data, since: Date)
-        case busy(deviceName: String, remoteStatic: Data, since: Date)
+        case awaitApproval(Hello, remoteStatic: Data, since: TimeInterval)
+        case busy(deviceName: String, remoteStatic: Data, since: TimeInterval)
         case active(deviceName: String)
         case closed
     }
@@ -58,7 +58,10 @@ public final class Session {
     private let identity: Curve25519.KeyAgreement.PrivateKey
     private let trust: TrustStore
     private let arbiter: Arbiter
+    /// Wall clock: only for timestamps stored with a device (pairedAt, lastSeen).
     private let now: () -> Date
+    /// Monotonic seconds for timeouts, so a wall-clock jump cannot stretch or cut them.
+    private let uptime: () -> TimeInterval
     private let permissionGranted: () -> Bool
 
     private var state: State = .waitHello
@@ -69,9 +72,10 @@ public final class Session {
 
     public init(id: UUID = UUID(), macName: String, identity: Curve25519.KeyAgreement.PrivateKey,
                 trust: TrustStore, arbiter: Arbiter, now: @escaping () -> Date = Date.init,
+                uptime: @escaping () -> TimeInterval = MonotonicClock.now,
                 permissionGranted: @escaping () -> Bool = { true }) {
         self.id = id; self.macName = macName; self.identity = identity
-        self.trust = trust; self.arbiter = arbiter; self.now = now
+        self.trust = trust; self.arbiter = arbiter; self.now = now; self.uptime = uptime
         self.permissionGranted = permissionGranted
     }
 
@@ -121,12 +125,12 @@ public final class Session {
     /// Timeout checks; call periodically (e.g. every second).
     public func tick() -> [Outbound] {
         switch state {
-        case let .awaitApproval(_, _, since) where now().timeIntervalSince(since) >= Self.approvalTimeout:
+        case let .awaitApproval(_, _, since) where uptime() - since >= Self.approvalTimeout:
             endPairing()
             var out: [Outbound] = [.cancelApproval]
             send(.pairResult(approved: false, reason: PairFailureReason.timeout), into: &out)
             return finish(out)
-        case let .busy(_, _, since) where now().timeIntervalSince(since) >= Self.busyTimeout:
+        case let .busy(_, _, since) where uptime() - since >= Self.busyTimeout:
             return finish([])
         default:
             return []
@@ -238,7 +242,7 @@ public final class Session {
                 send(.pairResult(approved: false, reason: PairFailureReason.rateLimited), into: &out)
                 return finish(out)
             }
-            state = .awaitApproval(hello, remoteStatic: remoteStatic, since: now())   // 60s starts at the dialog
+            state = .awaitApproval(hello, remoteStatic: remoteStatic, since: uptime())   // 60s starts at the dialog
             return out + [.requestApproval(deviceName: hello.name, sas: sas)]
         }
     }
@@ -255,7 +259,7 @@ public final class Session {
             return [.kickSession(old)] + activate(deviceName: deviceName)
         case .busy(let holder):
             guard send(.busy(holder: holder), into: &out) else { return out }
-            state = .busy(deviceName: deviceName, remoteStatic: remoteStatic, since: now())
+            state = .busy(deviceName: deviceName, remoteStatic: remoteStatic, since: uptime())
             return out
         }
     }

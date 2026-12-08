@@ -18,15 +18,16 @@ public final class Arbiter {
     public static let denialLimit = 3
     public static let blockDuration: TimeInterval = 60
 
-    private let now: () -> Date
+    /// Monotonic seconds (`MonotonicClock.now`), never the wall clock.
+    private let now: () -> TimeInterval
     private let lock = NSLock()
     private var active: (id: UUID, deviceId: String, name: String)?
     private var pairingInFlight: PairingToken?
-    private var pairingAdmits: [Date] = []
-    private var denials: [Data: [Date]] = [:]
-    private var blockedUntil: [Data: Date] = [:]
+    private var pairingAdmits: [TimeInterval] = []
+    private var denials: [Data: [TimeInterval]] = [:]
+    private var blockedUntil: [Data: TimeInterval] = [:]
 
-    public init(now: @escaping () -> Date = Date.init) { self.now = now }
+    public init(now: @escaping () -> TimeInterval = MonotonicClock.now) { self.now = now }
 
     public var activeDeviceName: String? { lock.lock(); defer { lock.unlock() }; return active?.name }
 
@@ -62,7 +63,7 @@ public final class Arbiter {
         lock.lock(); defer { lock.unlock() }
         if pairingInFlight != nil { return .busyPairing }
         let t = now()
-        pairingAdmits.removeAll { t.timeIntervalSince($0) >= Self.window }
+        pairingAdmits.removeAll { t - $0 >= Self.window }
         if pairingAdmits.count >= Self.pairingBudget { return .pairingLimited }
         pairingAdmits.append(t)
         let token = PairingToken()
@@ -86,7 +87,7 @@ public final class Arbiter {
     public func recordDenial(publicKey: Data) {
         lock.lock(); defer { lock.unlock() }
         let t = now()
-        var list = (denials[publicKey] ?? []).filter { t.timeIntervalSince($0) < Self.window }
+        var list = (denials[publicKey] ?? []).filter { t - $0 < Self.window }
         list.append(t)
         if list.count >= Self.denialLimit {
             blockedUntil[publicKey] = t + Self.blockDuration
